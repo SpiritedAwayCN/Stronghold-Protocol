@@ -184,6 +184,8 @@ rear-only effect classification. Other weights and unrecorded rear angles use th
 
 ### 5.6 Skills (skills.js + kits)
 
+The regular unblocked ATK ramp of 残党乐团管乐家 is separate from its 沉郁-variation switch effects. Current battle maps expose no 沉郁 variation, so its variation-only ATK multiplier and stun do not apply.
+
 SP: `spType` `INCREASE_WITH_TIME` (+`spRecovery`/s), `INCREASE_WHEN_ATTACK` (+1 per attack), `INCREASE_WHEN_TAKEN_DAMAGE` (+1 per hit taken); starts at `initSp`; no SP gain while a duration skill is active. `maxChargeTime > 1` ⇒ charges.
 
 Timed deployment skills use `kind: 'duration'`, `activateOnDeploy: true`, `spCost: 0`, `spType: 'none'`, `trigger: 'NEVER'`.

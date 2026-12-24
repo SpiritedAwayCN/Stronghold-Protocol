@@ -279,6 +279,17 @@ test('左手泰特斯 halves the highest-ATK operator for 25 s after 10 s and ma
   assert.ok(!h.eventsOf('fx').some((e) => e[1] === 'lfkghtHit' && e[4].target === h.unit('t_gun').id));
 });
 
+test('残党乐团管乐家的常规未阻挡增攻保留，但无沉郁变奏时攻击不眩晕目标', () => {
+  const h = fight({ units: [{ chessId: 't_wall', row: 9, col: 9 }] });
+  const target = h.unit('t_wall');
+  const musician = put(h, 'enemy_1375_ltnclr', [9, 8]);
+  h.run(2.1);
+  assert.ok(musician.s.atk > 500, 'ordinary unblocked attack growth still applies');
+  assert.equal(h.b.forceAttack(musician, [target]), true);
+  assert.equal(target.findBuff('stun'), null, 'the map has no 沉郁 variation');
+  assert.equal(musician.s.atk, 500, 'the ordinary attack still resets its accumulated ATK');
+});
+
 test('speedup gives allies ASPD only and enemies move speed only; grassland grants stealth; a flyer skips the tile', () => {
   const row = '##hrrzrwrrfrrrrrrrf##';
   assert.equal(row.length, 21);

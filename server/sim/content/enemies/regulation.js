@@ -88,12 +88,11 @@ function kitChghmr(ab) {
   }];
 }
 
-/** 管乐家: +atk per second while unblocked; the next attack spends the stacks and stuns.
- *  switchMode (沉郁 / 热情) has no field-wide variation signal — left unused. */
+/** 管乐家: +atk per second while unblocked; the next attack spends the stacks.
+ *  Its separate stun and ×1.5 ATK switchMode effects require the 沉郁 field variation, which no current map exposes. */
 function kitLtnclr(ab) {
   const flat = tv(ab, 'atkboostCore.atk', 30);
   const cap = tv(ab, 'atkboostCore.max_stack_count', 30);
-  const stun = tv(ab, 'atkboostCore.attack@stun_duration', 10);
   return [{
     tick(b, e, a, dt) {
       if (e.blockedBy) return;
@@ -105,7 +104,6 @@ function kitLtnclr(ab) {
     },
     dealt(c, b, e, a) {
       if (!(a.stacks > 0)) return;
-      if (stun > 0 && c.target && c.target.alive) b.applyStatus(c.target, 'stun', { duration: stun, source: e });
       a.stacks = 0;
       b.removeBuff(e, 'reg:boost');
     },
