@@ -66,6 +66,7 @@ export default {
         }),
         skchr_demkni_3: () => ({
           kind: 'duration',
+          trigger: { rule: 'SKILL_RANGE', grid },
           onStart({ unit }) { unit.mem.calcAcc = 0; unit.mem.calcAura = AURA_IV; },
           onTick({ battle, unit, dt }) {
             unit.mem.calcAura += dt;

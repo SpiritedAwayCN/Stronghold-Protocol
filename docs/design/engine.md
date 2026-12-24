@@ -186,6 +186,8 @@ rear-only effect classification. Other weights and unrecorded rear angles use th
 
 The regular unblocked ATK ramp of 残党乐团管乐家 is separate from its 沉郁-variation switch effects. Current battle maps expose no 沉郁 variation, so its variation-only ATK multiplier and stun do not apply.
 
+Kit-specific automatic checks can use a skill's own area and run every tick without waiting for an attack. 塞雷娅 S3 钙质化 uses the `SKILL_RANGE` tick trigger and starts when its skill is ready and an enemy is in the skill area. S2 keeps its separate injured-ally condition.
+
 SP: `spType` `INCREASE_WITH_TIME` (+`spRecovery`/s), `INCREASE_WHEN_ATTACK` (+1 per attack), `INCREASE_WHEN_TAKEN_DAMAGE` (+1 per hit taken); starts at `initSp`; no SP gain while a duration skill is active. `maxChargeTime > 1` ⇒ charges.
 
 Timed deployment skills use `kind: 'duration'`, `activateOnDeploy: true`, `spCost: 0`, `spType: 'none'`, `trigger: 'NEVER'`.

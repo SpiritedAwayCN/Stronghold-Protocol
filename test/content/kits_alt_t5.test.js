@@ -786,19 +786,25 @@ test('塞雷娅 S3 钙质化: allies in the area heal attack@heal_scale × ATK/s
   }
 });
 
-test('塞雷娅 module GUA-Y (科技新星): damage taken −15 %; the S2 auto-cast only runs for S2', () => {
+test('塞雷娅 module GUA-Y (科技新星): damage taken −15 %; S3 waits for an in-range enemy, then auto-casts', () => {
   const h = run({ units: [{ chessId: 'chess_char_5_11_b', row: 10, col: 4, moduleId: 'uniequip_003_demkni' }] });
   const u = h.unit('chess_char_5_11_b');
   h.step();
   approx(h.b.dealDamage(null, u, { amount: 1000, type: 'true' }), 1000 * (1 - u.def.traitBb.damage_resistance));
   done(h);
-  const g = run({ defs: { chess: { t_a: ally('t_a') } }, units: [entry('chess_char_5_11_a', 'skchr_demkni_3', { row: 10, col: 4 }), { chessId: 't_a', row: 10, col: 5 }] });
+  const g = run({ defs: { enemies: { enemy_dummy: dummy('enemy_dummy') }, chess: { t_a: ally('t_a') } }, units: [entry('chess_char_5_11_a', 'skchr_demkni_3', { row: 10, col: 4 }), { chessId: 't_a', row: 10, col: 5 }] });
   const v = g.unit('chess_char_5_11_a');
   g.step();
   g.unit('t_a').hp = 1000;
   v.skill.gainSp(1000);
   g.run(2);
-  assert.equal(v.skill.activations, 0, 'S3 is not cast by the S2 injured-ally rule (no enemy in range)');
+  assert.equal(v.skill.activations, 0, 'no enemy in range keeps S3 ready');
+  const enemy = g.spawn('enemy_dummy', { pos: [9, 6] });
+  const saria = v;
+  saria.skill.gainSp(1000);
+  assert.ok(g.runUntil(() => saria.skill.activations > 0, 5), 'S3 auto-casts when an enemy is in its range');
+  assert.equal(saria.skill.activations, 1);
+  assert.equal(enemy.alive, true);
   done(g);
 });
 

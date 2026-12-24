@@ -1268,6 +1268,8 @@ and unhandled version-only keys must be empty. The earlier M0 inventory below is
 
 ### 7.2 Kits
 
+塞雷娅 S3 钙质化 uses the `SKILL_RANGE` tick trigger, so it starts when ready with an enemy in its skill area without waiting for an attack. S2 retains its independent injured-ally auto-cast rule.
+
 引星棘刺 with ALC-Y reads the resolved trait's `atk_up` when creating each alchemical unit. S1/S2 use that
 ATK for `hpRegen`. S2/S3 settle the unit's pulses as precomputed Arts damage from the operator (the ATK of the
 throw; her damage-dealt multipliers and RES ignore still apply). Each ALC-Y S3 cast retains its own landing
