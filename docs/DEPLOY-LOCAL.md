@@ -33,41 +33,71 @@ if ($LASTEXITCODE) { throw '代码包校验失败' }
 git bundle list-heads "$Stage/deploy.bundle"
 ```
 
-**提取机**需有已授权使用的完整客户端和对应的 `skin_table.json`。在新检出的仓库先运行 `npm.cmd ci`，再按实际位置设置 `$Game`。备份本机旧清单和 `public/assets/local` 后，用本分支的提取器重建。已有虚拟环境可复用。表默认放在 `.cache/gamedata/excel/skin_table.json`，本服特效提取也认 `.cache/skin_table.json`。本例优先使用已有表，缺失时从第三期下半锁定的数据版本下载。若两处都有表，先确保版本一致。
+### 更新时装索引
+
+先在本机客户端完成国服更新和资源下载，退出客户端。新检出的仓库先运行 `npm.cmd ci`。只更新时装也要单独刷新 `skin_table.json`，`npm run setup` 和基础素材的 `--refresh-index` 都不更新它。下例取 [国服数据镜像](https://github.com/Kengxxiao/ArknightsGameData) 的最新提交，只更新时装表，保留玩法数据版本。先检查新表包含凛御银灰「雪覆伦城」，再备份并替换旧表。
+
+```powershell
+$Stage = '.cache/release'
+$Stamp = Get-Date -Format yyyyMMddHHmmss
+$Table = '.cache/gamedata/excel/skin_table.json'
+New-Item -ItemType Directory -Path $Stage,(Split-Path $Table) -Force | Out-Null
+$Api = 'https://api.github.com/repos/Kengxxiao/ArknightsGameData'
+$Pin = (curl.exe -fsSL --compressed -H 'Cache-Control: no-cache' "$Api/commits/master" | ConvertFrom-Json).sha
+if ($LASTEXITCODE -or $Pin -notmatch '^[a-f0-9]{40}$') { throw '无法确定国服数据版本' }
+curl.exe -fsSL --compressed -H 'Accept: application/vnd.github.raw+json' "$Api/contents/zh_CN/gamedata/excel/skin_table.json?ref=$Pin" -o "$Table.tmp"
+if ($LASTEXITCODE) { throw '下载时装表失败' }
+node -e 'const fs=require("node:fs"),read=p=>JSON.parse(fs.readFileSync(p,"utf8")).charSkins; const [tmp,old]=process.argv.slice(1),t=read(tmp); if(!t["char_1045_svash2@sale#20"] || (fs.existsSync(old) && Object.keys(t).length<Object.keys(read(old)).length)) process.exit(1); console.log(Object.keys(t).length)' "$Table.tmp" $Table
+if ($LASTEXITCODE) { throw '时装表缺少样例或记录数减少，请核对版本' }
+if (Test-Path -LiteralPath $Table) { Copy-Item -LiteralPath $Table -Destination "$Stage/skin_table-$Stamp.json" }
+Move-Item -LiteralPath "$Table.tmp" -Destination $Table -Force
+if (Test-Path -LiteralPath '.cache/skin_table.json') {
+  Copy-Item -LiteralPath '.cache/skin_table.json' -Destination "$Stage/legacy-$Stamp.json"
+  Copy-Item -LiteralPath $Table -Destination '.cache/skin_table.json'
+}
+Write-Output "国服时装表 $Pin"
+```
+
+### 提取客户端资源
+
+只用自己有权使用的客户端。按实际位置设置 `$Game`，也可以直接填写 `StreamingAssets\AB\Windows` 目录。已有虚拟环境可复用。Windows 下依次执行各次提取，避免临时文件互相占用。
 
 ```powershell
 $Game = 'D:\Arknights'
-$Table = '.cache/gamedata/excel/skin_table.json'
-if (!(Test-Path -LiteralPath $Table)) { $Table = '.cache/skin_table.json' }
-if (!(Test-Path -LiteralPath $Table)) {
-  $Pin = '9a71210244df6a1db918b9637a43418c4727a5fd'
-  curl.exe -fL "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/$Pin/zh_CN/gamedata/excel/skin_table.json" -o "$Table.tmp"
-  if ($LASTEXITCODE) { throw '缺少时装表' }
-  Move-Item -LiteralPath "$Table.tmp" -Destination $Table
-}
 $Py = '.venv-extract/Scripts/python.exe'
 if (!(Test-Path -LiteralPath $Py)) { py -3.12 -m venv .venv-extract }
 & $Py -m pip install -r tools/local-extract/requirements.txt
 if ($LASTEXITCODE) { throw '安装提取依赖失败' }
+```
+
+仅更新时装时跳过下面这个代码块。首次部署或升级基础资源时，先备份 `public/assets/local` 和 `data/local-*.json`，再安装玩法插件并提取基础资源。
+
+```powershell
 node tools/install-local-plugins.mjs
 if ($LASTEXITCODE) { throw '请检查旧插件目录' }
 & $Py tools/local-extract/extract.py --game $Game
 if ($LASTEXITCODE) { throw '本地素材提取失败' }
-& $Py tools/local-extract/extract.py --game $Game --only fx --fx-set used
-if ($LASTEXITCODE) { throw '战斗特效提取失败' }
 node tools/setup.mjs --check --no-local --no-scenes
 ```
 
 全量美术提取与特效是两个作业。升级时不要给特效作业加 `--fx-add-only`，它会略过已存在的单位。旧索引即使显示版本 3 和非空 `skinFx`，仍可能缺新版技能绑定。若缺战场场景，按 [上游 §6](DEPLOY.md) 使用自己的同版场景包和客户端贴图。检查规程的 `ui/season/act3autochess` 及其 `entry` 分组。
 
-本机已迁移过的时装可直接用 `plugins/local-skins`。要从客户端**重新提取**时，改用以下可选步骤，输出到新的暂存目录。自动打包失败时按日志重新运行 `node tools/plugin.mjs pack <目录>`。同一次部署只选一套来源，保留这一套的所有分卷。
+以下命令提取 `data/assets.json` 中干员的所有可用时装和关联召唤物。单独测试凛御银灰时把 `--only skins` 换为 `--only skins/char_1045_svash2`，不要用单人结果覆盖全量插件。自动打包失败时按日志重新运行 `node tools/plugin.mjs pack <目录>`。特效作业直接写入 `public/assets/local/fx` 和 `data/local-fx.json`，请先备份这两处。
 
 ```powershell
 $Out = "$Stage/skins-" + (Get-Date -Format yyyyMMddHHmmss)
 & $Py tools/local-extract/extract.py --game $Game --only skins --skin-table $Table --out $Out
 if ($LASTEXITCODE) { throw '时装提取失败' }
 $SkinRoot = "$Out/skins"
+$Dirs = @(Get-ChildItem -LiteralPath $SkinRoot -Directory -Filter 'local-skins*' | ForEach-Object { $_.FullName })
+if (!$Dirs.Count) { throw '没有时装分卷' }
+node tools/plugin.mjs check --strict @Dirs
+if ($LASTEXITCODE) { throw '时装分卷校验失败' }
+& $Py tools/local-extract/extract.py --game $Game --only fx --fx-set used
+if ($LASTEXITCODE) { throw '战斗特效提取失败' }
 ```
+
+**本机启用**时先对比新旧 `skins.json` 和提取日志。将原有 `plugins/local-skins` 及其编号分卷一起移到 `plugins/` 外备份，再将 `$SkinRoot` 里的所有新分卷放入 `plugins/`，运行 `node tools/plugin.mjs check --strict`。重启服务，刷新页面，在「设置 → 外观插件」启用所有分卷。干员和召唤物可能分属不同卷，无需加入房间默认插件。卡片视图下，进入「干员调配 → 凛御银灰 → 卫戍协议」，向下滚到「皮肤」，点选「雪覆伦城」。时装专属语音不在此提取作业内。
 
 **传输**时在同一个 PowerShell 窗口运行。若直接复用现有插件，先设 `$SkinRoot = 'plugins'`。只打包自己的提取结果与选定的外观插件。不要上传整个 `plugins/`、工作台钥匙、调试插件、旧时装目录表或同步脚本。
 

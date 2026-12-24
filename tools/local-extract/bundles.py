@@ -1,4 +1,6 @@
 """Read a Windows client's active hot update over its packaged bundles, without modifying either tree."""
+import gc
+import hashlib
 import json
 import os
 import shutil
@@ -19,6 +21,28 @@ def resource_index(path):
             raise ValueError(f'unsafe bundle path: {name}')
         records[name] = rec
     return doc, records
+
+
+def _packaged_payload(base, name, packaged, active):
+    """The December client re-indexed some unchanged bundles (including two skinpacks).
+
+    A different bundle hash is only reusable when both lists agree on the uncompressed
+    file and the actual bytes match the active list. totalSize is the download size.
+    """
+    size, md5 = active.get('abSize'), active.get('md5')
+    if not size or not md5 or size != packaged.get('abSize') or md5 != packaged.get('md5'):
+        return None
+    path = bundle_paths.resolve(base, name)
+    try:
+        if path is None or path.stat().st_size != size:
+            return None
+        digest = hashlib.md5()
+        with path.open('rb') as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+                digest.update(chunk)
+        return path if digest.hexdigest() == md5 else None
+    except OSError:
+        return None
 
 
 @contextmanager
@@ -61,10 +85,9 @@ def client_bundles(base, log=print):
                 updated += 1
         if src is None:
             got = bundle_paths.lookup_record(original, original_logical, name)
-            if got is not None and got.get('hash') == rec['hash']:
-                found = bundle_paths.resolve(base, name)
-                if found is not None:
-                    src = found
+            if got is not None:
+                src = (bundle_paths.resolve(base, name) if got.get('hash') == rec['hash']
+                       else _packaged_payload(base, name, got, rec))
         if src is not None:
             selected[name] = src
         else:
@@ -85,4 +108,10 @@ def client_bundles(base, log=print):
                     os.link(src, dst)
                 except OSError:
                     shutil.copy2(src, dst)
-        yield root
+        try:
+            yield root
+        finally:
+            # UnityPy reader cycles can keep handles open past export. Windows cannot
+            # remove the temporary hard links until those readers have been released.
+            if os.name == 'nt':
+                gc.collect()

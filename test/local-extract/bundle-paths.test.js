@@ -264,6 +264,48 @@ print(json.dumps({
     assert.equal(out.voiceMissesCn, true);
   });
 
+  test('a changed bundle hash can reuse identical packaged bytes only after checking the active payload', () => {
+    const out = py(`
+import gc, hashlib, tempfile
+from pathlib import Path
+from bundles import client_bundles
+with tempfile.TemporaryDirectory() as tmp:
+    data = Path(tmp) / 'Arknights_Data'
+    base = data / 'StreamingAssets/AB/Windows'
+    hot = data / 'PersistentData/Bundles'
+    (base / 'skinpack').mkdir(parents=True)
+    hot.mkdir(parents=True)
+    old, current = [], []
+    for name, payload in [('same', b'body'), ('damaged', b'fake'), ('other', b'body'), ('absent', b'body'), ('size', b'body')]:
+        key = 'skinpack/' + name
+        (base / (key + '.a1b2c3.ab')).write_bytes(payload)
+        row = {'abSize': 4, 'md5': hashlib.md5(b'body').hexdigest()}
+        if name == 'absent':
+            del row['md5']
+        if name == 'size':
+            row['abSize'] = 5
+        old.append(dict(row, name=key + '.a1b2c3.ab', hash='old'))
+        if name == 'other':
+            row['md5'] = hashlib.md5(b'next').hexdigest()
+        current.append(dict(row, name=key + '.ab', hash='new'))
+    for path, version, records in [(base/'hot_update_list.json', '26-11-22', old),
+                                   (hot/'hot_update_list.json', '26-12-17', current),
+                                   (hot/'persistent_res_list.json', '26-12-17', [])]:
+        path.write_text(json.dumps({'versionId': version, 'abInfos': records}))
+    gc.disable()
+    with client_bundles(base, lambda line: None) as active:
+        files = {p.name: p.read_text() for p in active.rglob('*.ab')}
+        if sys.platform == 'win32':
+            # A reader cycle like UnityPy's keeps a Windows hard link open until collection.
+            reader = [(active / 'skinpack/same.ab').open('rb')]
+            reader.append(reader)
+            del reader
+    assert not active.exists()
+    print(json.dumps(files))
+`);
+    assert.deepEqual(out, { 'same.ab': 'body' });
+  });
+
   test('a hashed packaged bundle satisfies a plain hot-update name', () => {
     const out = py(`
 import tempfile
