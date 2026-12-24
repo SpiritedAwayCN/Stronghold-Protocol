@@ -421,6 +421,7 @@ test('规程 cards use the tier box, the official cost hexagon at root_cost and 
   const regNodes = [...walk(reg)];
   const regBtn = regNodes.find((n) => hasClass(n, 'scard'));
   assert.ok(hasClass(regBtn, 'scard--reg'));
+  assert.ok(hasClass(regBtn, 'scard--plain'));
   assert.ok(regNodes.some((n) => hasClass(n, 'scard__tierbox')));
   const cost = regNodes.find((n) => hasClass(n, 'scard__cost'));
   assert.equal(cost.type?.name, 'HexBadge');
@@ -440,6 +441,7 @@ test('规程 cards use the tier box, the official cost hexagon at root_cost and 
   const itemNodes = [...walk(regItem)];
   const itemBtn = itemNodes.find((n) => hasClass(n, 'scard'));
   assert.ok(hasClass(itemBtn, 'scard--reg') && hasClass(itemBtn, 'scard--item') && hasClass(itemBtn, 'scard--t1'));
+  assert.ok(hasClass(itemBtn, 'scard--plain'));
   assert.equal(itemNodes.some((n) => n.type?.name === 'PriceHex'), false);
   const oldItem = ItemCard({ slot: item, idx: 0, onBuy() {}, onDetail() {} });
   const oldItemBtn = [...walk(oldItem)].find((n) => hasClass(n, 'scard'));
@@ -535,6 +537,7 @@ test('regulation card faces follow each theme prefab, including star angles and 
     faceModel: closure6, facePack: pack, onBuy() {}, onDetail() {} });
   const chessNodes = [...walk(chessCard)];
   const chessButton = chessNodes.find((node) => hasClass(node, 'scard'));
+  assert.ok(!hasClass(chessButton, 'scard--plain'));
   // one box for every card (live, sold, empty): the face is laid out in percentages, no inline prefab size
   assert.ok(!chessButton.props.style?.width && !chessButton.props.style?.height);
   // frame_lv3_obj's bottom_grad, tv and deco_txt, then the two tier stars
@@ -546,6 +549,7 @@ test('regulation card faces follow each theme prefab, including star angles and 
   const itemCard = ItemCard({ slot: { kind: 'item', id: 'item_x', price: 2 }, idx: 0, reg: true,
     faceModel: item, facePack: pack, onBuy() {}, onDetail() {} });
   const itemNodes = [...walk(itemCard)];
+  assert.ok(!itemNodes.some((node) => hasClass(node, 'scard--plain')));
   assert.ok(itemNodes.some((node) => hasClass(node, 'scard__prefab-layer--deco_item')));
   assert.ok(itemNodes.some((node) => hasClass(node, 'scard__itemart')));
   assert.equal(itemNodes.some((node) => hasClass(node, 'scard__idesc')), false, 'the shop face leaves effect text to detail');
