@@ -336,10 +336,10 @@
 /* Without a card prefab the absolutely positioned children have no RectTransforms.
    Keep this layout local to the plain 155 × 187 face, including free reward cards. */
 .scard.scard--plain {
-  --plate-h: .27rem;
-  --plate-bottom: .1rem;
+  --plate-h: .3rem;
+  --plate-bottom: .04rem;
   background: linear-gradient(120deg, #273739, #141c20 73%);
-  border-bottom: .04rem solid var(--tc);
+  border-bottom: .04rem solid #247165;
 }
 .scard.scard--plain .scard__tierbox { top: .06rem; left: .06rem; line-height: 0; }
 .scard.scard--plain .scard__cost { left: auto; right: .1rem; top: .04rem; transform: none; }
@@ -351,18 +351,19 @@
 .scard.scard--plain .scard__itemart { inset: 17% 14% 24%; }
 .scard.scard--plain .scard__itemart img { min-height: 0; min-width: 0; }
 .scard.scard--plain .scard__namebar {
-  left: .06rem; right: .06rem; bottom: var(--plate-bottom); height: var(--plate-h);
-  background: #e4eeec;
+  left: 0; right: 0; bottom: var(--plate-bottom); height: var(--plate-h);
+  background: linear-gradient(90deg, #24574e, #1d3734 30%, transparent 88%);
 }
 .scard.scard--plain .scard__prof {
-  inset: 0 auto 0 0; width: var(--plate-h); height: 100%; padding: .025rem;
-  opacity: 1; background: #193835;
+  inset: 0 auto 0 0; width: var(--plate-h); height: 100%; padding: .04rem;
+  opacity: 1;
 }
 .scard.scard--plain .scard__name {
   inset: 0 .03rem 0 calc(var(--plate-h) + .035rem); display: block;
-  color: #101d20; font-size: .15rem; font-weight: 700; line-height: var(--plate-h); letter-spacing: 0;
+  color: #f0faf7; font-size: .15rem; font-weight: 600; line-height: var(--plate-h); letter-spacing: 0;
+  text-shadow: 0 1px 2px #071211;
 }
-.scard.scard--plain.scard--item .scard__name { left: .03rem; text-align: center; color: #101d20; }
+.scard.scard--plain.scard--item .scard__name { left: .03rem; text-align: center; }
 .scard.scard--plain .scard__bonds {
   left: .07rem; right: .07rem; bottom: calc(var(--plate-bottom) + var(--plate-h) + .04rem);
   flex-wrap: nowrap; gap: .01rem;
