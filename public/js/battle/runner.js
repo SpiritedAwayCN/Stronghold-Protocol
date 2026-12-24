@@ -208,6 +208,7 @@ export function createBattleRunner(deps) {
   const rememberCombat = (e) => {
     if (!e.combatMetrics) return;
     const record = e.combatMetrics();
+    if (!record) return;
     if (!(combatHistory.get(e.battleId)?.seconds > record.seconds)) {
       combatOrder.set(e.battleId, ++combatSeq);
       combatHistory.set(e.battleId, record);
@@ -215,7 +216,7 @@ export function createBattleRunner(deps) {
   };
   const forgetCombat = () => { combatHistory.clear(); combatOrder.clear(); combatSeq = 0; };
   // Opt-in (设置「作战统计」, default off). A boolean deps.combatMetrics pins a test and ignores setCombatMetrics.
-  // Otherwise screens/game.js pushes the settings store. A Worker host never attaches: its page battle is wire state.
+  // Otherwise screens/game.js pushes the settings store. Worker hosts collect inside the Worker and expose snapshots.
   let metricsWanted = false;
   const metricsEnabled = () => (typeof deps.combatMetrics === 'boolean' ? deps.combatMetrics : metricsWanted);
   const detachCombat = (e) => {
@@ -264,6 +265,8 @@ export function createBattleRunner(deps) {
   let simP = null;
   /** the content set simP was loaded for (null: the original content) */
   let simCs = null;
+  // Once loaded, the first Worker uses the same slot as Workers reused between rounds.
+  let warming = null;
   let startSeq = 0;            // counts the b.starts: the latest one is the view asked for
   let loading = null;          // the pending entry of the latest b.start (shown when prepared)
   let rafH = null;
@@ -307,6 +310,7 @@ export function createBattleRunner(deps) {
     const vanilla = vanillaCs();
     const want = typeof cs === 'string' && vanilla != null && cs !== vanilla ? cs : null;
     if (parked && parked.cs !== want) releaseParked();
+    if (warming && warming.cs !== want) cancelPrewarm();
     if (simP && simCs === want) return simP;
     simCs = want;
     const p = (want ? contentFor(want).then((content) => {
@@ -317,6 +321,33 @@ export function createBattleRunner(deps) {
     }) : loadSim(null)).catch((err) => { if (simP === p) { simP = null; simCs = null; } throw err; });
     simP = p;
     return p;
+  }
+
+  function cancelPrewarm() {
+    const job = warming;
+    warming = null;
+    job?.host?.stop();
+  }
+
+  function prewarm(cs) {
+    if (!cs || cs === vanillaCs() || heldContent()?.cs !== cs || deps.createHost) return Promise.resolve(null);
+    if (parked?.cs === cs && !parked.host.stopped) return Promise.resolve(parked.host);
+    if (warming?.cs === cs) return warming.ready;
+    const simReady = ensureSim(cs);
+    const job = warming = { cs, host: null, ready: null };
+    job.ready = simReady.then(async (sim) => {
+      if (!sim.remote || warming !== job) return null;
+      const host = job.host = new WorkerSimHost({ timeoutMs: deps.workerTimeoutMs });
+      await host.load(cs, sim.content);
+      if (warming !== job || host.stopped) return null;
+      parkHost(host, cs);
+      return host;
+    }).catch((err) => {
+      job.host?.stop();
+      if (warming === job) console.warn('[runner] simulation prewarm failed', err);
+      return null; // The normal battle start retries with a fresh Worker.
+    }).finally(() => { if (warming === job) warming = null; });
+    return job.ready;
   }
 
   /** Counted leaks so far of every normal field simulated here: { [fieldId]: n } (user playtest #3 item 2). */
@@ -867,6 +898,10 @@ export function createBattleRunner(deps) {
       if (!csAccepted(e.spec.cs)) e.authoritative = false;
       let battle;
       try {
+        if (sim.remote && warming?.cs === sim.cs) {
+          await warming.ready;
+          if (!wanted()) return;
+        }
         const reused = sim.remote ? takeParked(sim.cs) : null;
         if (reused) {
           reused.onFailure = (err) => failWorker(e, err);
@@ -881,7 +916,9 @@ export function createBattleRunner(deps) {
             await e.host.load(sim.cs, sim.content);
             if (!wanted()) return;
           }
-          await e.host.start(e.spec);
+          const collectMetrics = metricsEnabled();
+          await e.host.start(e.spec, { combatMetrics: collectMetrics });
+          if (collectMetrics && !metricsEnabled()) await e.host.stopCombatMetrics();
         } else { e.host.sim = sim; e.host.start(e.spec, { logger }); }
         battle = e.host.battle;
       } catch (err) {
@@ -894,9 +931,15 @@ export function createBattleRunner(deps) {
       e.sim = sim;
       e.battle = battle;
       e.meter = e.host.meter;
-      // The Worker page holds wire state only (time, ids): no `damaged` hook and no `heal`, so trackCombat cannot
-      // run there. An in-page Battle gets the meter only when 作战统计 is on (default off; a test may pin it).
-      if (metricsEnabled() && !e.host.remote) e.combatMetrics = trackCombat(battle);
+      // Worker hosts collect on the real Battle, never on the page's wire-state stub.
+      if (metricsEnabled()) {
+        if (e.host.remote) {
+          if (e.host.combatMetrics()) {
+            e.combatMetrics = () => e.host.combatMetrics();
+            e.combatMetrics.stop = () => e.host.stopCombatMetrics();
+          }
+        } else e.combatMetrics = trackCombat(battle);
+      }
       e.t0 = clock() - (e.elapsed / e.speed) * 1000;
       if (lastPool) await e.host.syncPool(lastPool.hp, lastPool.acked ? lastPool.acked[e.fieldId] : undefined);
       if (e.endReason) await endBattle(e);
@@ -1049,7 +1092,10 @@ export function createBattleRunner(deps) {
       // warm the simulation up as soon as a match runs (the first b.start then starts at once) — on the room's content set
       // when it plays one (DESIGN §32.6), or its official version's (§35.23)
       const roomCs = s && s.room && s.room.content && (s.room.content.vanilla === false || typeof s.room.version === 'string') ? s.room.content.cs : null;
-      if (phase && phase !== 'LOBBY' && (!simP || simCs !== (roomCs || null))) ensureSim(roomCs).catch(() => {});
+      if (phase && phase !== 'LOBBY') {
+        if (!simP || simCs !== (roomCs || null)) ensureSim(roomCs).catch(() => {});
+        if (s.room?.content?.vanilla === false && !entries.size && !pending.size && phase !== 'RESULT') prewarm(roomCs);
+      } else cancelPrewarm();
     }));
   }
   if (doc && typeof doc.addEventListener === 'function') {
@@ -1164,10 +1210,11 @@ export function createBattleRunner(deps) {
     _entries: entries,
     _frame: frame,
     _pump: pump,
-    onStart, onPool, onEnd, clear, ensureSim, redeliver, setPaused,
+    onStart, onPool, onEnd, clear, ensureSim, prewarm, redeliver, setPaused,
     dispose() {
       clear();
       releaseParked();
+      cancelPrewarm();
       for (const off of offs) { try { off?.(); } catch { /* ignore */ } }
     },
   };
