@@ -1,0 +1,27 @@
+{
+  "patch": 1,
+  "ops": [
+    { "op": "set", "file": "config", "path": ["modes", "mode_multi_abyss", "rounds", "1", "prepTime"], "value": 85 },
+    { "op": "set", "file": "config", "path": ["modes", "mode_multi_abyss", "rounds", "2", "prepTime"], "value": 85 },
+    { "op": "set", "file": "config", "path": ["modes", "mode_multi_abyss", "rounds", "3", "prepTime"], "value": 85 },
+    { "op": "set", "file": "config", "path": ["modes", "mode_multi_abyss", "rounds", "4", "prepTime"], "value": 115 },
+    { "op": "set", "file": "config", "path": ["modes", "mode_multi_abyss", "rounds", "5", "prepTime"], "value": 115 },
+    { "op": "set", "file": "config", "path": ["modes", "mode_multi_abyss", "rounds", "6", "prepTime"], "value": 120 },
+    { "op": "set", "file": "config", "path": ["modes", "mode_multi_abyss", "rounds", "7", "prepTime"], "value": 125 },
+    { "op": "set", "file": "config", "path": ["modes", "mode_multi_abyss", "rounds", "8", "prepTime"], "value": 125 },
+    { "op": "set", "file": "config", "path": ["modes", "mode_multi_abyss", "rounds", "9", "prepTime"], "value": 145 },
+    { "op": "set", "file": "config", "path": ["modes", "mode_multi_abyss", "rounds", "10", "prepTime"], "value": 145 },
+    { "op": "set", "file": "config", "path": ["modes", "mode_multi_abyss", "rounds", "11", "prepTime"], "value": 145 },
+    { "op": "set", "file": "config", "path": ["modes", "mode_multi_abyss", "rounds", "12", "prepTime"], "value": 145 },
+    { "op": "set", "file": "config", "path": ["modes", "mode_multi_abyss", "rounds", "13", "prepTime"], "value": 180 },
+    { "op": "set", "file": "config", "path": ["modes", "mode_multi_abyss", "rounds", "14", "prepTime"], "value": 225 },
+    { "op": "set", "file": "config", "path": ["modes", "mode_multi_abyss", "rounds", "15", "prepTime"], "value": 250 },
+    { "op": "set", "file": "config", "path": ["hiddenCore", "multi"], "value": 350 },
+    { "op": "set", "file": "factions", "path": ["entries", "enemy_1112_emppnt", "weight"], "value": 5 },
+    { "op": "set", "file": "factions", "path": ["entries", "enemy_1118_lidbox_2", "weight"], "value": 5 },
+    { "op": "set", "file": "factions", "path": ["entries", "enemy_1161_tidmag", "weight"], "value": 5 },
+    { "op": "set", "file": "factions", "path": ["entries", "enemy_1161_tidmag_2", "weight"], "value": 5 },
+    { "op": "set", "file": "factions", "path": ["entries", "enemy_1254_lypa_2", "weight"], "value": 5 },
+    { "op": "set", "file": "factions", "path": ["entries", "enemy_10122_uacann_2", "weight"], "value": 5 }
+  ]
+}

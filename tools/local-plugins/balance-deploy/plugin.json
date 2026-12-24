@@ -1,0 +1,17 @@
+{
+  "manifest": 2,
+  "id": "balance-deploy",
+  "name": { "zh": "部署平衡调整", "en": "Deploy balance" },
+  "description": { "zh": "移植 deploy 分支的准备时间、出怪权重与隐秘核心门槛调整。", "en": "Deploy-branch preparation, spawn-weight and hidden-core balance changes." },
+  "version": "0.2.0",
+  "app": ">=0.4.2 <0.5.0",
+  "api": 1,
+  "class": "content",
+  "scope": ["room"],
+  "versions": ["act2autochess"],
+  "sourceLang": "zh",
+  "authors": ["SpiritedAwayCN"],
+  "license": "MIT",
+  "permissions": ["data.patch"],
+  "data": ["data/balance.json"]
+}

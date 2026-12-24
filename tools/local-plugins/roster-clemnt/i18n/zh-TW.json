@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "lang": "zh-TW",
+  "files": {
+    "garrisons": {
+      "garrison_x_roster_clemnt_ulpia_a": {
+        "desc": "<獲得時>獲得1件阿戈爾重刃（不受物品庫存限制）",
+        "descRaw": "<獲得時>獲得1件阿戈爾重刃（不受物品庫存限制）"
+      },
+      "garrison_x_roster_clemnt_ulpia_b": {
+        "desc": "<獲得時>獲得2件阿戈爾重刃（不受物品庫存限制）",
+        "descRaw": "<獲得時>獲得2件阿戈爾重刃（不受物品庫存限制）"
+      }
+    }
+  }
+}

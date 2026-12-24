@@ -1,0 +1,13 @@
+{
+  "patch": 1,
+  "ops": [
+    {"op": "set", "file": "chess", "id": "chess_char_6_14_a", "path": ["visible"], "value": false},
+    {"op": "set", "file": "chess", "id": "chess_char_6_14_a", "path": ["isHidden"], "value": true},
+    {"op": "set", "file": "chess", "id": "chess_char_6_14_b", "path": ["visible"], "value": false},
+    {"op": "set", "file": "chess", "id": "chess_char_6_14_b", "path": ["isHidden"], "value": true},
+    {"op": "remove", "file": "backups", "path": ["diy", "ownedPool"], "match": "char_4231_clemnt"},
+    {"op": "remove", "file": "bonds", "id": "deputShip", "path": ["visibleMembers"], "match": "chess_char_6_14_a"},
+    {"op": "set", "file": "chess", "id": "chess_char_5_05_a", "path": ["garrisonIds"], "value": ["garrison_x_roster_clemnt_ulpia_a"]},
+    {"op": "set", "file": "chess", "id": "chess_char_5_05_b", "path": ["garrisonIds"], "value": ["garrison_x_roster_clemnt_ulpia_b"]}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "lang": "ko",
+  "files": {
+    "garrisons": {
+      "garrison_x_roster_clemnt_ulpia_a": {
+        "desc": "<획득 시> 재고와 관계없이 에기르 중검 1개 획득",
+        "descRaw": "<획득 시> 재고와 관계없이 에기르 중검 1개 획득"
+      },
+      "garrison_x_roster_clemnt_ulpia_b": {
+        "desc": "<획득 시> 재고와 관계없이 에기르 중검 2개 획득",
+        "descRaw": "<획득 시> 재고와 관계없이 에기르 중검 2개 획득"
+      }
+    }
+  }
+}

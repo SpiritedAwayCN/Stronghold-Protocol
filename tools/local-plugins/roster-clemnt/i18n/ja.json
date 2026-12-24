@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "lang": "ja",
+  "files": {
+    "garrisons": {
+      "garrison_x_roster_clemnt_ulpia_a": {
+        "desc": "<獲得時>在庫に関係なくエーギルの重刃を1個獲得",
+        "descRaw": "<獲得時>在庫に関係なくエーギルの重刃を1個獲得"
+      },
+      "garrison_x_roster_clemnt_ulpia_b": {
+        "desc": "<獲得時>在庫に関係なくエーギルの重刃を2個獲得",
+        "descRaw": "<獲得時>在庫に関係なくエーギルの重刃を2個獲得"
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "lang": "en",
+  "files": {
+    "garrisons": {
+      "garrison_x_roster_clemnt_ulpia_a": {
+        "desc": "<On gain> Gain 1 Aegir Heavyblade, regardless of item stock.",
+        "descRaw": "<On gain> Gain 1 Aegir Heavyblade, regardless of item stock."
+      },
+      "garrison_x_roster_clemnt_ulpia_b": {
+        "desc": "<On gain> Gain 2 Aegir Heavyblades, regardless of item stock.",
+        "descRaw": "<On gain> Gain 2 Aegir Heavyblades, regardless of item stock."
+      }
+    }
+  }
+}
