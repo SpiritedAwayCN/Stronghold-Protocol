@@ -14,7 +14,7 @@ import { resolveSkill, planFor } from '../../public/js/render/vfx/skills.js';
 
 function compose(t) {
   const f = fixture(t);
-  const ids = installLocalPlugins(path.join(f.dir, 'plugins'));
+  const ids = installLocalPlugins(path.join(f.dir, 'plugins')).filter(id => id !== 'act3-h2-enemy-balance');
   f.registry.rescan();
   const set = buildContentSet({ registry: f.registry, ids });
   assert.deepEqual(set.problems, []);
@@ -25,16 +25,18 @@ test('roster-clemnt installs reproducibly and preserves local edits', t => {
   const f = fixture(t), pluginsDir = path.join(f.dir, 'plugins');
   const target = path.join(pluginsDir, 'roster-clemnt');
   const ids = installLocalPlugins(pluginsDir);
+  assert.deepEqual(ids, ['roster-clemnt', 'balance-deploy', 'act3-h2-enemy-balance']);
   assert.deepEqual(installLocalPlugins(pluginsDir), ids);
   f.registry.rescan();
   for (const { id: version } of VERSIONS) {
     if (version === DEFAULT_VERSION) continue;
     for (const id of ids) {
       const result = buildContentSet({ registry: f.registry, ids: [id], version });
-      assert.equal(result.problems[0]?.code, 'VERSION_UNSUPPORTED', id + ' ' + version);
+      if (id === 'act3-h2-enemy-balance' && version === 'act3autochess@V3_1_1') assert.deepEqual(result.problems, []);
+      else assert.equal(result.problems[0]?.code, 'VERSION_UNSUPPORTED', id + ' ' + version);
     }
   }
-  const set = buildContentSet({ registry: f.registry, ids });
+  const set = buildContentSet({ registry: f.registry, ids: ids.filter(id => id !== 'act3-h2-enemy-balance') });
   assert.deepEqual(set.problems, []);
   const { data } = set;
   assert.ok(data.chess.chess_x_roster_clemnt_clemnt_a);

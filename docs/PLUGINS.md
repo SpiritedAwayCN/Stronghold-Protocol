@@ -2548,4 +2548,4 @@ uses the incoming class; invalid JSON or an unknown class receives the 200 MB de
 
 ## deploy 分支补充
 
-本服的 `balance-deploy` 和 `roster-clemnt` 以 `manifest.versions` 限定第二期下半，运行 `node tools/install-local-plugins.mjs` 安装。乌尔比安复用原生固定赠装。插件准入、个人时装包及本服进度例外见 [本服部署说明](DEPLOY-LOCAL.md)。
+本服的 `balance-deploy` 和 `roster-clemnt` 以 `manifest.versions` 限定第二期下半，`act3-h2-enemy-balance` 限定第三期下半。运行 `node tools/install-local-plugins.mjs` 安装。乌尔比安复用原生固定赠装。第三期下半专用插件的复苏怪组扩展和恢复项见 [本服部署说明](DEPLOY-LOCAL.md)。插件准入、个人时装包及本服进度例外也见该说明。

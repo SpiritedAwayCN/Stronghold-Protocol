@@ -378,5 +378,8 @@ function appendFactionBounds(data, vanilla, bad) {
     for (const [id, t] of Object.entries(isPlain(f.types) ? f.types : {})) if (isPlain(t)) check(`factions.types.${id}.${field}`, `factions.types.${field}`, t[field], official);
   }
   const officialWeight = maxOf(vEntries.map((e) => e.weight));
-  for (const [id, e] of Object.entries(isPlain(f.entries) ? f.entries : {})) if (isPlain(e)) check(`factions.entries.${id}.weight`, 'factions.entries.weight', e.weight, officialWeight);
+  for (const [id, e] of Object.entries(isPlain(f.entries) ? f.entries : {})) if (isPlain(e)) {
+    check(`factions.entries.${id}.weight`, 'factions.entries.weight', e.weight, officialWeight);
+    if (e.groupOnly === true) check(`factions.entries.${id}.groupWeight`, 'factions.entries.groupWeight', e.groupWeight, officialWeight);
+  }
 }

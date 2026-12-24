@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const defaults = fileURLToPath(new URL('../plugins/', import.meta.url));
 export function installLocalPlugins(pluginsDir = defaults, { debugGoldOnly = false } = {}) {
   const sources = fileURLToPath(new URL('./local-plugins/', import.meta.url));
-  const ids = debugGoldOnly ? ['debug-gold'] : ['roster-clemnt', 'balance-deploy'];
+  const ids = debugGoldOnly ? ['debug-gold'] : ['roster-clemnt', 'balance-deploy', 'act3-h2-enemy-balance'];
   const files = [];
   for (const id of ids) {
     const source = path.join(sources, id);

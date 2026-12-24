@@ -1,0 +1,20 @@
+{
+  "manifest": 2,
+  "id": "act3-h2-enemy-balance",
+  "name": { "zh": "第三期下半出怪与强化", "en": "Regulation 3 second-half enemy balance" },
+  "description": {
+    "zh": "恢复第三期上半敌人数量换算系数和同盟终极的指定强化，并调整第三期下半复苏类出怪。",
+    "en": "Restores the earlier enemy count factors and selected co-op final-assault scaling, with a second-half reborn spawn group."
+  },
+  "version": "1.1.0",
+  "app": ">=0.4.2 <0.5.0",
+  "api": 2,
+  "class": "content",
+  "scope": ["room"],
+  "versions": ["act3autochess@V3_1_1"],
+  "sourceLang": "zh",
+  "authors": ["SpiritedAwayCN"],
+  "license": "MIT",
+  "permissions": ["data.patch"],
+  "data": ["data/balance.json"]
+}

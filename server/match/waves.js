@@ -165,13 +165,22 @@ export function pickRoundEntry(gd, rng, type, round) {
   let cands = entryList(gd).filter(ok);
   if (!cands.length && type !== 'SPECIAL') return pickRoundEntry(gd, rng, 'SPECIAL', round);
   if (!cands.length) return null;
-  const idx = weightedPick(rng, cands.map((e, i) => [i, e.weight ?? 1]));
+  const idx = weightedPick(rng, cands.map((e, i) => [i, e.groupOnly === true ? e.groupWeight : (e.weight ?? 1)]));
   const e = cands[Number(idx) || 0];
   const pickKey = (list) => {
     const keys = (Array.isArray(list) ? list : []).map((x) => (typeof x === 'string' ? x : x && x.key)).filter((k) => typeof k === 'string' && gd.enemy(k) && k !== ACLOON);
     return keys.length ? keys[Math.floor(rng() * keys.length)] : null;
   };
-  return { round, type: e.type, key: e.key, normal: pickKey(e.N), elite: pickKey(e.E), fly: typeof e.fly === 'boolean' ? e.fly : isFlyKey(gd, e.key), firstHalf: half };
+  return {
+    round,
+    type: e.type,
+    key: e.key,
+    normal: pickKey(e.N),
+    elite: pickKey(e.E),
+    fly: typeof e.fly === 'boolean' ? e.fly : isFlyKey(gd, e.key),
+    firstHalf: half,
+    ...(e.groupOnly === true && Number(e.groupWeight) > 0 ? { groupOnly: true, groupPlan: e.groupPlan } : {}),
+  };
 }
 
 /** Round type schedule: each chosen type × its slot count, filled with SPECIAL to maxLevelCnt, shuffled. */
@@ -282,18 +291,110 @@ function previewInfo(gd, key, route, boss = false, leader = undefined) {
   return { gate: gateOf(start, leader), start, fly: isFlyKey(gd, key), elite: !!(e && e.rank && e.rank !== 'NORMAL'), boss };
 }
 
+// Local REBORN group. Stochastic rounding keeps the mean linear over the second half
+// and uses one seeded draw even at the endpoints, just like the former replacement roll.
+function mutantCount(gd, plan, round, rng) {
+  const min = Math.min(MAX_ACTION_UNITS, intOr(plan.mutants?.[0], 0));
+  const max = Math.min(MAX_ACTION_UNITS, Math.max(min, intOr(plan.mutants?.[1], min)));
+  const first = firstHalfMax(gd) + 1;
+  const span = Math.max(1, intOr(gen(gd).maxLevelCnt, 15) - first);
+  const mean = min + (max - min) * Math.min(span, Math.max(0, round - first)) / span;
+  const whole = Math.floor(mean);
+  return whole + (rng() < mean - whole ? 1 : 0);
+}
+
+function groupOnlySpawns(gd, plan, round, rng, anchors, scale, routes, leader, firstIndex) {
+  if (!plan || typeof plan !== 'object') return { spawns: [], actions: [] };
+  // Apply fixed counts after rolling to keep the RNG stream stable for later fields.
+  // Overrides are by round number: the short solo mode also has a boss in round 9.
+  const count = (fixed, fallback) => {
+    const value = fixed?.[round];
+    return Math.min(MAX_ACTION_UNITS, Number.isInteger(value) && value >= 0 ? value : fallback);
+  };
+  let rolledApprentices = 1;
+  if (round >= Number(plan.fromRound)) {
+    const range = Array.isArray(plan.apprentices) ? plan.apprentices : [];
+    const min = Number.isInteger(range[0]) ? range[0] : 0;
+    const max = Number.isInteger(range[1]) ? range[1] : min;
+    rolledApprentices = min + Math.floor(rng() * Math.max(1, max - min + 1));
+  }
+  const apprentices = count(plan.fixedApprentices, intOr(rolledApprentices, 1));
+  const bloodKnights = count(plan.fixedBloodKnights, intOr(plan.bloodKnights, 0));
+  const mutants = count(plan.fixedMutants, mutantCount(gd, plan, round, rng));
+
+  const units = [];
+  const fallback = { time: 3, routeIndex: routeByMotion(routes, false), tplKey: null };
+  // Keep the apprentices' original positions and reserve those slots.
+  const reserved = new Set();
+  for (let i = 0; i < apprentices; i++) {
+    const anchor = anchors[Math.floor((i + 0.5) * anchors.length / (apprentices + bloodKnights))] ?? fallback;
+    reserved.add(anchor);
+    units.push({ ...anchor, enemyKey: plan.apprenticeKey });
+  }
+
+  // Sample across template routes first (paired boss templates group routes by side).
+  // Then interleave the two types in actual spawn order, without delaying either one.
+  const slots = [];
+  for (const anchor of anchors) {
+    for (let j = reserved.has(anchor) ? 1 : 0; j < anchor.count; j++) {
+      slots.push({ ...anchor, time: anchor.time + j * anchor.interval });
+    }
+  }
+  const total = mutants + bloodKnights;
+  const mixed = Array.from({ length: total }, (_, i) =>
+    slots[Math.round(i * (slots.length - 1) / Math.max(1, total - 1))] ?? fallback);
+  mixed.sort((a, b) => a.time - b.time);
+  const bloodPositions = new Set();
+  for (let i = 0; i < bloodKnights; i++) bloodPositions.add(Math.floor((i + 0.5) * total / bloodKnights));
+  for (let i = 0; i < total; i++) {
+    units.push({ ...mixed[i], enemyKey: bloodPositions.has(i) ? plan.bloodKnightKey : plan.mutantKey });
+  }
+  units.sort((a, b) => a.time - b.time);
+  const spawns = [];
+  const actions = [];
+  for (const { enemyKey, time, routeIndex, tplKey } of units) {
+    if (typeof enemyKey !== 'string' || !gd.enemy(enemyKey)) continue;
+    const actionIndex = firstIndex + spawns.length;
+    spawns.push({
+      time,
+      enemyKey,
+      routeIndex,
+      count: 1,
+      interval: 0,
+      mods: { ...roundMods(scale), slot: classOf(gd, enemyKey) },
+      actionIndex,
+      preview: previewInfo(gd, enemyKey, routes[routeIndex], false, leader),
+    });
+    actions.push({
+      index: actionIndex,
+      key: enemyKey,
+      tplKey,
+      slot: classOf(gd, enemyKey),
+      time,
+      count: 1,
+      tplCount: 1,
+      window: 0,
+      routeIndex,
+      valid: true,
+      server: true,
+    });
+  }
+  return { spawns, actions };
+}
+
 /**
  * The actions of a template with the round pick applied.
  * @returns {{ spawns: object[], actions: object[] }} actions[i] = { index, key, tplKey, slot, time, count, tplCount, window, routeIndex, valid,
  *   server } (`server` = client ShouldActionUpToServer: valid, not the leader, no random spawn group)
  */
-function templateSpawns(gd, tpl, round, pick) {
+function templateSpawns(gd, rng, tpl, round, pick) {
   const scale = scaleFor(gd, round);
   const ph = placeholderMap(gd);
   const routes = Array.isArray(tpl.routes) ? tpl.routes : [];
   const leader = isLeaderTemplate(tpl);
   const spawns = [];
   const actions = [];
+  const anchors = [];
   const list = Array.isArray(tpl.spawns) ? tpl.spawns : [];
   for (let i = 0; i < list.length; i++) {
     const s = list[i];
@@ -313,6 +414,14 @@ function templateSpawns(gd, tpl, round, pick) {
     let step = interval;
     const p = !isBoss && !isPart ? ph[key0] : null;
     if (p && pick) {
+      if (pick.groupOnly === true) {
+        if (!p.fly && (p.cls === 'normal' || p.cls === 'elite')) {
+          const route = routeIndex >= 0 && routeIndex < routes.length ? routeIndex : routeByMotion(routes, false);
+          anchors.push({ tplKey: key0, time, count: n, interval, routeIndex: route });
+        }
+        actions.push({ index: i, key: null, tplKey: key0, slot: p.slot ?? s.slot ?? null, time, count: 0, tplCount: n, window, routeIndex, valid: false, server: false });
+        continue;
+      }
       const newKey = p.cls === 'special' ? pick.key : p.cls === 'elite' ? pick.elite : pick.normal;
       if (typeof newKey === 'string' && gd.enemy(newKey)) {
         if (isFlyKey(gd, newKey) !== !!p.fly) {
@@ -348,6 +457,11 @@ function templateSpawns(gd, tpl, round, pick) {
     // bounty is inserted into (the others spawn locally on their own timing)
     actions.push({ index: i, key, tplKey: key0, slot: s.slot ?? null, time, count, tplCount: n, window, routeIndex, valid: true, server: !isBoss && !s.group });
   }
+  if (pick?.groupOnly === true) {
+    const group = groupOnlySpawns(gd, pick.groupPlan, round, rng, anchors, scale, routes, leader, list.length);
+    spawns.push(...group.spawns);
+    actions.push(...group.actions);
+  }
   return { spawns, actions };
 }
 
@@ -372,7 +486,7 @@ export function buildNormalWave(gd, rng, factions, round) {
   const timeLimit = gd.combatTimeLimit(round);
   if (!tpl) return { templateId, spawns: [], routes: [], extraRoutes: [], timeLimit, overrides: {}, pick: null, entries: { ground: null, fly: null }, actions: [] };
   const pick = roundPick(gd, rng, factions, round);
-  const { spawns, actions } = templateSpawns(gd, tpl, round, pick);
+  const { spawns, actions } = templateSpawns(gd, rng, tpl, round, pick);
   return {
     templateId,
     spawns,
@@ -403,7 +517,7 @@ export function buildBossWave(gd, rng, factions, round, { bossId, solo }) {
   const tpl = templateId ? gd.wave(templateId) : null;
   if (!tpl) return { templateId, spawns: [], routes: [], extraRoutes: [], timeLimit: Infinity, overrides: {}, pick: null, entries: { ground: null, fly: null }, actions: [] };
   const pick = roundPick(gd, rng, factions, round);
-  const { spawns, actions } = templateSpawns(gd, tpl, round, pick);
+  const { spawns, actions } = templateSpawns(gd, rng, tpl, round, pick);
   return {
     templateId,
     spawns,
