@@ -593,6 +593,111 @@ describe('extract.py: the fx run is opt-in', { skip: !PY && 'no python3' }, () =
   });
 });
 
+describe('fx.py outfit ids', { skip: !PY && 'no python3' }, () => {
+  test('official_skin_ids / skin_id: a prefab\'s lower-case name is filed under the catalogue\'s spelling', () => {
+    const out = py(`
+fx._read_json = lambda path: {'charSkins': {'char_1033_swire2@ambienceSynesthesia#4': {}}}
+o = fx.official_skin_ids('.')
+print(json.dumps({'n': len(o), 'lower': all(k == k.lower() for k in o),
+                  'nlc': fx.skin_id('char_1040_blaze2', 'char_1040_blaze2_nlc#1', o),
+                  'amb': fx.skin_id('char_1033_swire2', 'char_1033_swire2_ambiencesynesthesia#4', o),
+                  'unknown': fx.skin_id('char_x', 'char_x_missingGroup#2', o),
+                  'empty': fx.skin_id('char_1033_swire2', 'char_1033_swire2_ambiencesynesthesia#4', {})}))`);
+    assert.equal(out.n, 1);
+    assert.equal(out.lower, true, 'keyed case-folded');
+    assert.equal(out.nlc, 'char_1040_blaze2@nlc#1');
+    assert.equal(out.amb, 'char_1033_swire2@ambienceSynesthesia#4', 'the catalogue\'s case, not the prefab\'s');
+    assert.equal(out.unknown, 'char_x@missingGroup#2', 'an id no catalogue lists keeps the prefab\'s spelling');
+    assert.equal(out.empty, 'char_1033_swire2@ambiencesynesthesia#4', 'no catalogue (a direct call): as before');
+  });
+});
+
+// 换装's used set (fx.py skin_referenced, export_fx): a CharacterSkinHooker's `_replaceEffectPairs` pair names the
+// unit's own key (`fromEffect`, the base) and the outfit's (`toEffect`) — BOTH are played in a match, the base by the
+// default outfit and by every outfit that does not replace that key, so both belong to the used set. While only the
+// right side was merged, no export held a base key that a skin replaces: 黍's S3 draws the one-tile ground decal
+// `shu_talent_buff_02`, and only its `_nian#11` / `_nlc#1` variants were extracted — `library.has(base)` false meant
+// the default outfit's S3 drew no decal even with a binding. A fake projectile config names projectile prefabs
+// (`originProjectileKey` / `graphicProjectileKey` / `logicProjecitleKey`), a different table: only a string that is
+// an effect prefab may join the used set, or every run would log a "no such effect prefab" skip line per outfit.
+describe('fx.py skin_referenced: both sides of a skin\'s replace pair, a fake projectile only when it is an effect', { skip: !PY && 'no python3' }, () => {
+  const SF = `sf = {
+  'char_2025_shu@nian#11': {'source': 'skinpack/char_2025_shu.ab char_2025_shu_nian#11',
+    'replace': {'shu_talent_buff_02': 'shu_talent_buff_02_nian#11', 'shu_attack_hit': 'Shu_Attack_Hit_Nian#11'},
+    'fakeProjectiles': [{'originProjectileKey': 'projectile_chr_kalts', 'graphicProjectileKey': 'projectile_chr_kalts_graphic',
+                        'logicProjecitleKey': 'projectile_chr_kalts_logic', 'fakeMuzzlePoint': 5}]},
+  'char_003_kalts@boc#6': {'points': {'SPECIAL_1': [[1, 2, 3]]}}}   # mount points only: no hook, nothing to merge`;
+
+  test('skin_hooks crawls CharacterSkinHooker components, outfit points and fake projectiles without UnityPy', () => {
+    const out = py(`
+import pathlib, types
+cid = 'char_1_owner'
+pathlib.Path.is_file = lambda self: self.name == cid + '.ab'
+node = lambda data: types.SimpleNamespace(data=data, assets_file='file')
+hook = node({'_replaceEffectPairs': [{'fromEffect': 'BASE', 'toEffect': 'WORN'}, {'fromEffect': '', 'toEffect': 'bad'}],
+             '_fakeProjectileConfigs': [{'_originProjectileKey': 'projectile', '_fakeMuzzlePoint': 5, 'ignored': []}]})
+hook.type = types.SimpleNamespace(name='MonoBehaviour')
+child = node({'m_Component': [{'component': hook}]})
+go = node({})
+class Env:
+    def __init__(self, roots, cabs):
+        assert roots == pathlib.Path("/loose")
+    def prefabs(self, rel, full=False):
+        assert rel == 'skinpack/' + cid + '.ab' and full
+        return {fx.SKIN_ROOT + cid + '/' + cid + '_group#1.prefab': go,
+                fx.SKIN_ROOT + 'other/other_group#1.prefab': go}
+    def tt(self, obj): return obj.data
+    def resolve(self, file, ptr): return file, ptr
+    def script(self, obj): return None, fx.SKIN_HOOKER
+fx.AssetEnv = Env
+fx.go_children = lambda env, obj: [child] if obj is go else []
+fx.skin_points = lambda *a, **kw: {'MUZZLE': [[1, 0, 0]]}
+fx.official_skin_ids = lambda root: {cid + '@group#1': cid + '@Group#1'}
+print(json.dumps(fx.skin_hooks(pathlib.Path('/loose'), {}, {cid: {'graphic': {'x': 1}}}, lambda m: None, root='/catalogue')))
+`);
+    assert.deepEqual(out, { 'char_1_owner@Group#1': {
+      source: 'skinpack/char_1_owner.ab char_1_owner_group#1',
+      replace: { base: 'worn' },
+      fakeProjectiles: [{ originProjectileKey: 'projectile', fakeMuzzlePoint: 5 }],
+      points: { MUZZLE: [[1, 0, 0]] }, graphic: { x: 1 },
+    } });
+  });
+
+  test('replace: the base and the variant are in the used set (wanted too), the skin-only right side no longer alone', () => {
+    const out = py(`${SF}
+print(json.dumps(sorted(fx.skin_referenced(sf))))`);
+    assert.deepEqual(out, ['projectile_chr_kalts', 'projectile_chr_kalts_graphic', 'projectile_chr_kalts_logic',
+      'shu_attack_hit', 'shu_attack_hit_nian#11', 'shu_talent_buff_02', 'shu_talent_buff_02_nian#11'],
+    'both sides of both pairs (case-folded) + the three projectile keys without an effect list');
+  });
+
+  test('the used set is part of wanted: the base key of a replaced key reaches it', () => {
+    const out = py(`${SF}
+eff = {'common_hit_01', 'shu_talent_buff_02', 'shu_talent_buff_02_nian#11', 'shu_attack_hit', 'shu_attack_hit_nian#11'}
+used = fx.skin_referenced(sf, eff)
+generic = {v for g in fx.FX_GENERIC.values() for v in g.values()}
+wanted = set(fx.FX_SAMPLE_KEYS) | set(fx.FX_COVERAGE_KEYS) | used | generic
+print(json.dumps({'used': sorted(used), 'wanted': sorted(wanted), 'sample': 'common_hit_01' in wanted}))`);
+    assert.deepEqual(out.used, ['shu_attack_hit', 'shu_attack_hit_nian#11', 'shu_talent_buff_02', 'shu_talent_buff_02_nian#11'],
+      'the effect list keeps the four effect keys and drops the projectile prefabs (another table)');
+    for (const k of ['shu_talent_buff_02', 'shu_talent_buff_02_nian#11', 'shu_attack_hit', 'shu_attack_hit_nian#11']) {
+      assert.ok(out.wanted.includes(k), `wanted holds ${k}`);
+    }
+    assert.equal(out.sample, true, 'the sample and the generic keys are still there');
+  });
+
+  test('a fake projectile key that really is an effect prefab is kept; an empty / hookless skinFx is nothing', () => {
+    const out = py(`${SF}
+eff2 = {'shu_talent_buff_02', 'shu_attack_hit', 'shu_attack_hit_nian#11', 'shu_talent_buff_02_nian#11', 'projectile_chr_kalts_graphic'}
+print(json.dumps({'graphic': sorted(fx.skin_referenced(sf, eff2)), 'none': sorted(fx.skin_referenced({})),
+                  'empty': sorted(fx.skin_referenced(None))}))`);
+    assert.ok(out.graphic.includes('projectile_chr_kalts_graphic'), 'a projectile key that is an effect prefab in this client');
+    assert.ok(!out.graphic.includes('projectile_chr_kalts_logic'), 'the others stay out (no skip line per run)');
+    assert.deepEqual(out.none, []);
+    assert.deepEqual(out.empty, [], 'no index (a --fx-keys run of an earlier set): nothing to add');
+  });
+});
+
 /** Every Emit row of an attack (index.json units[id].modes[].attack / combat): its lists, its sub-abilities'. */
 function attackRows(a, out = []) {
   if (!a) return out;

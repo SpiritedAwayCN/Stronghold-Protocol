@@ -76,6 +76,8 @@ PROJECTILES = 'battle/prefabs/[uc]projectiles.ab'
 LINK_BEHAVIOURS = ('ChainLightningEffectBehaviour', 'HarpoonRenderer')
 SKILLS = 'battle/prefabs/[uc]skills.ab'
 ENEMY_GLOB = 'battle/enm_pfb_*.ab'
+SKIN_ROOT = 'battle/prefabs/skins/character/'
+SKIN_HOOKER = 'CharacterSkinHooker'
 TOKEN_GLOB = 'pkgrps/btl_pfb_tokens_*.ab'
 
 # MAP10's fixed trap uses animated FX rather than a skeletal/transform animation on the frame mesh.
@@ -3294,6 +3296,122 @@ def crawl_units(ab_root, cabs, unit_ids, gd, eff, enemy_idx, token_idx, log):
     return units, projectiles, skills, skins, referenced
 
 
+def official_skin_ids(root):
+    """Skin table spelling, including mixed-case outfit groups."""
+    for rel in ('.cache/gamedata/excel/skin_table.json', '.cache/skin_table.json'):
+        doc = _read_json(Path(root) / rel)
+        if isinstance(doc, dict) and isinstance(doc.get('charSkins'), dict):
+            return {sid.lower(): sid for sid in doc['charSkins']}
+    return {}
+
+
+def skin_id(cid, prefab, official):
+    """The official skin id of a skin prefab: `<charId>@<prefab name minus the charId>` (`char_x_grp#n` →
+    `char_x@grp#n`), re-spelled as `official` (lower case id → catalogue id) spells it — the prefab names the group /
+    #n in lower case (`@ambiencesynesthesia#4`) while the catalogue and data keep the official case. An id
+    the catalogue does not list is left exactly as the prefab names it."""
+    sid = f'{cid}@{prefab[len(cid) + 1:]}'
+    return official.get(sid.lower(), sid)
+
+
+def skin_hooks(ab_root, cabs, units, log, root=None):
+    """index.json's `skinFx` (换装, §33.12 Skin hook): every battle skin's own effect prefabs and mount points.
+
+    A skin's battle prefab (`skinpack/<charId>.ab`, container `dyn/battle/prefabs/skins/character/<charId>/<prefab>.prefab`)
+    carries a Torappu.Battle.CharacterSkinHooker: `_replaceEffectPairs` is the prefab the client plays in place of the
+    unit's own (`fromEffect` → `toEffect` — a skill's effects differ with the outfit) and `_fakeProjectileConfigs` the
+    graphic / logic projectile its shot draws instead. Its own mount points come the same way the chararts defaultskin's
+    do (`skin_points`), so an effect sits on the outfit's bones. The entry is keyed by the official skin id
+    (`char_x@grp#n`: `info.skin`, ui/skins.js) and holds only what the prefab names; a skin whose prefab names
+    none is left out, and the runtime keeps the unit's own effects. `units` is the crawl of `crawl_units`: only the
+    operators it holds are read (their `graphic` places a skin's points), so a sample run scans the sample's outfits.
+    Bundle resolution follows the same active client and hashed filenames as the model extractor."""
+    official = official_skin_ids(root) if root else {}
+    out, pairs, with_points = {}, 0, 0
+    for cid in sorted(u for u in units if u.startswith('char_')):
+        rel = f'skinpack/{cid}.ab'
+        if bundle_paths.resolve(ab_root, rel) is None:
+            continue
+        graphic = (units.get(cid) or {}).get('graphic')
+        env = AssetEnv(ab_root, cabs)
+        try:
+            prefabs = env.prefabs(rel, full=True)
+        except Exception as e:
+            log(f'  FAIL skins {cid}: {e!r}')
+            continue
+        found = 0
+        for path in sorted(prefabs):
+            if not path.endswith('.prefab') or SKIN_ROOT not in path:
+                continue
+            prefab = path.rsplit('/', 1)[-1][:-len('.prefab')]
+            if not prefab.startswith(f'{cid}_'):
+                continue
+            replace, fakes = {}, []
+            stack = [prefabs[path]]
+            while stack:
+                cur = stack.pop()
+                gd = env.tt(cur)
+                for c in gd.get('m_Component', []):
+                    f, o = env.resolve(cur.assets_file, c.get('component'))
+                    if o is None or f == 'builtin' or o.type.name != 'MonoBehaviour':
+                        continue
+                    if env.script(o)[1] != SKIN_HOOKER:
+                        continue
+                    d = env.tt(o)
+                    for p in d.get('_replaceEffectPairs') or []:
+                        a, b = p.get('fromEffect'), p.get('toEffect')
+                        if isinstance(a, str) and isinstance(b, str) and a and b:
+                            replace[a.lower()] = b.lower()
+                    for q in d.get('_fakeProjectileConfigs') or []:
+                        fakes.append({str(k).lstrip('_'): v for k, v in q.items() if isinstance(v, (str, int))})
+                stack.extend(go_children(env, cur))
+            pts = skin_points(env, rel, prefab, graphic, container=f'/{cid}/{prefab}.prefab')
+            if not replace and not fakes and not pts:
+                continue
+            e = {'source': f'{rel} {prefab}'}
+            if replace:
+                e['replace'] = dict(sorted(replace.items()))
+            if fakes:
+                e['fakeProjectiles'] = fakes
+            if pts:
+                e['points'] = pts
+                e['graphic'] = graphic
+                with_points += 1
+            out[skin_id(cid, prefab, official)] = e          # char_x@grp#n, the official skin id
+            pairs += len(replace)
+            found += 1
+        if found:
+            log(f'  skin {cid}: {found} outfits with hooks')
+    log(f'fx: {len(out)} battle skins with hooks ({pairs} replaced effect keys, {with_points} with mount points)')
+    return out
+
+
+def skin_referenced(skinfx, eff=None):
+    """Every effect key index.json's `skinFx` names (§33.12): BOTH sides of a `replace` pair, and the prefabs a fake
+    projectile config names.
+
+    A pair is `fromEffect` → `toEffect`: the unit's own key (the base, `fromEffect`) is what the outfit draws
+    `toEffect` in place of — both are played in a match, the base by every other outfit and by the default one. The
+    prefab names only the variant, so nothing else in the client or our data names the base, and a used set built from
+    the variants alone exports no key for it: 黍's S3 draws the one-tile ground decal `shu_talent_buff_02`, whose
+    `_nian#11` / `_nlc#1` variants were exported while the base key was not — the default outfit's S3 had no decal.
+    A `fakeProjectiles` entry names projectile prefabs (`originProjectileKey` / `graphicProjectileKey` /
+    `logicProjecitleKey`, the client's spelling), not effect prefabs: those live in `battle/prefabs/[uc]projectiles.ab`
+    and are crawled with the units, so `eff` (the client's effect keys) keeps only a string that really is an effect
+    prefab — this client names none (0 of 370 outfit configs), and unfiltered they would only log a "no such effect
+    prefab" skip line each."""
+    out = set()
+    for e in (skinfx or {}).values():
+        e = e or {}
+        for a, b in (e.get('replace') or {}).items():
+            out.update(k for k in (a, b) if isinstance(k, str) and k)     # both sides: the base is named only here
+        for q in e.get('fakeProjectiles') or []:
+            for v in (q or {}).values():
+                if isinstance(v, str) and v and (eff is None or v.lower() in eff):
+                    out.add(v)
+    return {k.lower() for k in out}
+
+
 # ---- the run ----------------------------------------------------------------------------------------------------------
 
 def _export_worker(args, keys_all=None):
@@ -3538,6 +3656,8 @@ def export_fx(ab_root, out_root, manifest, log, selection='sample', keys=None, j
     token_idx = container_index(ab_root, (TOKEN_GLOB,), root / '.cache/fx/tokens.json', jobs, log) \
         if any(not u.startswith(('char_', 'enemy_')) for u in unit_ids) else {}
     units, projectiles, skills, skins, referenced = crawl_units(ab_root, cabs, unit_ids, gd, eff, enemy_idx, token_idx, log)
+    skinfx = skin_hooks(ab_root, cabs, units, log, root=root)
+    referenced |= skin_referenced(skinfx, eff)
     timings['units'] = time.time() - t0
 
     generic = {v for group in FX_GENERIC.values() for v in group.values()}
@@ -3601,6 +3721,8 @@ def export_fx(ab_root, out_root, manifest, log, selection='sample', keys=None, j
     client, prev_generic, generic_map = client_version(ab_root), [], {g: dict(v) for g, v in FX_GENERIC.items()}
     prev = previous if add_only else _read_json(out / 'index.json') if keys else None
     if isinstance(prev, dict) and prev.get('format') == 'fx-index' and prev.get('version') == INDEX_VERSION:
+        old_hooks = prev.get('skinFx') or {}
+        skinfx = {**old_hooks, **skinfx} if units_only else {**skinfx, **old_hooks}
         # a --fx-keys run: these prefabs replace their earlier copies; the earlier set's units, skills, prefabs stay
         if units_only:
             units, projectiles, skills, skins = merge_recrawl(prev, {'units': units, 'projectiles': projectiles,
@@ -3637,7 +3759,7 @@ def export_fx(ab_root, out_root, manifest, log, selection='sample', keys=None, j
     index = {
         'format': 'fx-index', 'version': INDEX_VERSION, 'set': set_name,
         'source': {'root': ab_root.name, 'client': client},
-        'units': units, 'projectiles': projectiles, 'skills': skills, 'skins': skins,
+        'units': units, 'projectiles': projectiles, 'skills': skills, 'skins': skins, 'skinFx': skinfx,
         'generic': {**generic_map, 'keys': generic_keys},
         'prefabs': dict(sorted(summaries.items())),
     }
@@ -3661,7 +3783,7 @@ def export_fx(ab_root, out_root, manifest, log, selection='sample', keys=None, j
     timings['total'] = time.time() - t_start
     size = sum(p.stat().st_size for p in out.rglob('*') if p.is_file() and not p.name.startswith('.'))
     log(f'fx: {len(entries)} prefabs, {len(textures)} textures, {len(meshes)} meshes, {len(units)} units, '
-        f'{len(projectiles)} projectiles, {len(skills)} skills → {out} ({size / 1e6:.1f} MB), {fx_manifest} '
+        f'{len(projectiles)} projectiles, {len(skills)} skills, {len(skinfx)} outfits → {out} ({size / 1e6:.1f} MB), {fx_manifest} '
         f'({count} entries, {fx_manifest.stat().st_size / 1e6:.2f} MB); '
         + ', '.join(f'{k} {v:.1f}s' for k, v in timings.items()))
     return total
