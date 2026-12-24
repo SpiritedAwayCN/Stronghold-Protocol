@@ -56,6 +56,7 @@
 import { PHASE } from '../../../shared/constants.js';
 import { sanitizeName } from './playerName.js';
 import { DEFAULT_VERSION, versionById } from '../../../shared/versions.js';
+import { countsForProgress } from '../../../shared/localPluginPolicy.js';
 
 /** Current record-envelope version (bump + add a MIGRATIONS step when the record shape changes). */
 export const STATS_VERSION = 3;
@@ -87,12 +88,13 @@ const vsOf = (v) => (typeof v === 'string' && /^[0-9a-f]{64}$/.test(v) ? v : nul
 export function contentOf(c) {
   if (!isObj(c) || c.vanilla === true || !vsOf(c.cs)) return null;
   const list = (Array.isArray(c.plugins) ? c.plugins : [])
+    .filter((p) => p?.class !== 'cosmetic' || !countsForProgress(c))
     .map((p) => (typeof p === 'string' ? p : isObj(p) && typeof p.id === 'string' ? `${p.id}@${typeof p.version === 'string' ? p.version : '?'}` : null))
     .filter((x) => typeof x === 'string' && x.length <= 80).slice(0, 32);
   return { cs: c.cs, plugins: list };
 }
-/** Did the record's match play gameplay plugins (unofficial)? @param {any} rec */
-export const isModdedRecord = (rec) => !!(isObj(rec) && rec.content);
+/** Is this record excluded as unofficial, after the local progression exceptions? @param {any} rec */
+export const isModdedRecord = (rec) => !!(isObj(rec) && rec.content && !countsForProgress(rec.content, rec.version));
 
 /** A record's official version field (see the header): a registry id other than 第二期下半, else null. @param {unknown} v */
 export const versionOf = (v) => (typeof v === 'string' && v !== DEFAULT_VERSION && versionById(v) ? v : null);

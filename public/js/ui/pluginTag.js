@@ -19,6 +19,7 @@ import { installedCount, lobbyPreview } from '../content.js';
 import { t } from '../../../shared/i18n.js';
 import { rulePhrases } from '../../../shared/plugins/rules.js';
 import { DEFAULT_VERSION, versionById } from '../../../shared/versions.js';
+import { countsForProgress } from '../../../shared/localPluginPolicy.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
@@ -46,6 +47,7 @@ export function roomPluginFacts(room, myId) {
     vs: typeof c?.vs === 'string' ? c.vs : null,
     // gameplay plugins (DESIGN §32.6): the room plays a content set of its own — unofficial
     modded: !!c && c.vanilla === false,
+    unofficial: !!c && c.vanilla === false && !countsForProgress(c, room?.version),
     cs: typeof c?.cs === 'string' ? c.cs : null,
     modes: Array.isArray(c?.modes) ? c.modes.filter((m) => m && typeof m.id === 'string') : [],
     modeId: typeof c?.modeId === 'string' ? c.modeId : null,
@@ -72,7 +74,7 @@ export const isModdedRoom = (room) => !!room?.content && room.content.vanilla ==
  * the original game. @param {{ room: any, compact?: boolean, class?: string }} props
  */
 export function UnofficialMark({ room, compact = false, class: cls = '' }) {
-  if (!isModdedRoom(room)) return null;
+  if (!isModdedRoom(room) || countsForProgress(room.content, room.version)) return null;
   // the gameplay plugins only (a cosmetic one beside them changes no battle)
   const n = roomPluginFacts(room, null).plugins.filter((p) => p.class === 'content').length;
   const tip = t('非官方：本局使用了改变玩法的插件（{n} 个），不计入统计总览', { n });
@@ -99,9 +101,9 @@ export function PluginTag({ room, myId }) {
   const open = () => {
     import('./pluginPanel.js').then((m) => setPanel(() => m.PluginPanel), (err) => console.warn('[plugins] the panel did not load', err));
   };
-  return html`<button type="button" class=${cx('plugtag', f.count && 'is-modded', f.modded && 'is-unofficial', rulesText && 'plugtag--rules')} data-testid="plugin-tag" onClick=${open}
-      title=${f.modded ? t('本房间使用了改变玩法的插件（非官方）') : t('插件')} aria-label=${pluginTagText(room)}>
-    <${Icon} name=${f.count ? 'edit' : 'check'} />${f.count ? t('插件 ×{n}', { n: f.count }) : t('原版')}${f.modded ? html`<b class="plugtag__mod">${t('非官方')}</b>` : null}${rulesText ? html`<span class="plugtag__rules" data-testid="plugin-rules">${rulesText}</span>` : null}
+  return html`<button type="button" class=${cx('plugtag', f.count && 'is-modded', f.unofficial && 'is-unofficial', rulesText && 'plugtag--rules')} data-testid="plugin-tag" onClick=${open}
+      title=${f.unofficial ? t('本房间使用了改变玩法的插件（非官方）') : t('插件')} aria-label=${pluginTagText(room)}>
+    <${Icon} name=${f.count ? 'edit' : 'check'} />${f.count ? t('插件 ×{n}', { n: f.count }) : t('原版')}${f.unofficial ? html`<b class="plugtag__mod">${t('非官方')}</b>` : null}${rulesText ? html`<span class="plugtag__rules" data-testid="plugin-rules">${rulesText}</span>` : null}
   </button>
   ${Panel ? html`<${Panel} open=${true} room=${room} myId=${myId} onClose=${() => setPanel(null)} />` : null}`;
 }
@@ -127,6 +129,7 @@ export function lobbyPluginFacts(preview, installed = 0) {
     warnings: Array.isArray(c?.warnings) ? c.warnings.filter((w) => w && typeof w.code === 'string') : [],
     vs: typeof c?.vs === 'string' ? c.vs : null,
     modded: !!c && c.vanilla === false,
+    unofficial: !!c && c.vanilla === false && !countsForProgress(c, preview?.version),
     cs: typeof c?.cs === 'string' ? c.cs : null,
     modes: Array.isArray(c?.modes) ? c.modes.filter((m) => m && typeof m.id === 'string') : [],
     modeId: null,
@@ -170,9 +173,9 @@ export function LobbyPluginTag({ class: cls = '', testId = 'lobby-plugin-tag', o
   const rulesText = ruleLine(f.rules);
   const label = f.count ? t('插件 ×{n}', { n: f.count }) : t('原版');
   const aria = [label, rulesText].filter(Boolean).join(' · ');
-  return html`<button type="button" class=${cx('plugtag', f.count && 'is-modded', f.modded && 'is-unofficial', rulesText && 'plugtag--rules', cls)} data-testid=${testId} onClick=${() => openLobbyPlugins(onOpenDiy)}
-      title=${f.modded ? t('大厅已启用改变玩法的插件（非官方），创建房间时将自动带入') : t('大厅插件')} aria-label=${aria}>
-    <${Icon} name=${f.count ? 'edit' : 'check'} />${label}${f.modded ? html`<b class="plugtag__mod">${t('非官方')}</b>` : null}${rulesText ? html`<span class="plugtag__rules" data-testid="lobby-plugin-rules">${rulesText}</span>` : null}
+  return html`<button type="button" class=${cx('plugtag', f.count && 'is-modded', f.unofficial && 'is-unofficial', rulesText && 'plugtag--rules', cls)} data-testid=${testId} onClick=${() => openLobbyPlugins(onOpenDiy)}
+      title=${f.unofficial ? t('大厅已启用改变玩法的插件（非官方），创建房间时将自动带入') : t('大厅插件')} aria-label=${aria}>
+    <${Icon} name=${f.count ? 'edit' : 'check'} />${label}${f.unofficial ? html`<b class="plugtag__mod">${t('非官方')}</b>` : null}${rulesText ? html`<span class="plugtag__rules" data-testid="lobby-plugin-rules">${rulesText}</span>` : null}
   </button>`;
 }
 

@@ -26,7 +26,8 @@ import { audio } from '../audio.js';
 import { sentText } from '../ui/lang.js';
 import { reducedMotion } from '../ui/device.js';
 import { recordId, selfRowOf, loadStats, isModdedRecord, recordsOfSeason } from '../ui/stats.js';
-import { UnofficialMark, VersionTag, isModdedRoom } from '../ui/pluginTag.js';
+import { UnofficialMark, VersionTag } from '../ui/pluginTag.js';
+import { countsForProgress } from '../../../shared/localPluginPolicy.js';
 import { shownVersion, seasonOf } from '../versions.js';
 import { TestMark } from '../ui/testConsole.js';
 import { ladderName } from '../ui/hud.js';
@@ -615,7 +616,7 @@ export function SettleFlow({ res, pub = null, myId = null, content = null, backL
   const isTest = res?.test === true;
   const prog = useMemo(() => (self ? { ...levelProgress(ctx.records, {
     id: ctx.id, gain: self.reward, rounds: self.roundsPassed, trophies: self.trophies, at: ctx.at,
-    counted: !isTest && !isModdedRoom(content ? { content } : null), rewards: gd.config?.rewards, season: seasonOf(version),
+    counted: !isTest && countsForProgress(content, version), rewards: gd.config?.rewards, season: seasonOf(version),
   }), test: isTest } : null), [gd.config]);
   const rootRef = useRef(null);
   useStageFit(rootRef);

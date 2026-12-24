@@ -15,7 +15,7 @@ import {
   loadStats, saveStats, migrateStats, normalizeRecord, importStats, exportStats, aggregateStats, selfRowOf, roomModeOf,
   recordToResult, compactRecord, fitToBudget, countsTowardStats, roundsOf, clearedRounds, createLiveMatch, observeMatch,
   buildQuitRecord, installStatsRecorder, liveMatch, MIGRATIONS,
-  trophyMedalOf, peekStatsRecords,
+  trophyMedalOf, peekStatsRecords, isModdedRecord,
 } from '../../public/js/ui/stats.js';
 import { createStore, emptyMatch } from '../../public/js/store.js';
 import { normalizeResult } from '../../public/js/ui/gameLogic.js';
@@ -94,6 +94,24 @@ function watched(states, t0 = 1_000_000) {
   states.forEach((s, i) => observeMatch(live, s, t0 + i * 1000));
   return live;
 }
+
+test('local adjustments retain trophies and rewards after record serialization; other plugins remain excluded', () => {
+  const content = { vanilla: false, cs: 'a'.repeat(64), plugins: [
+    { id: 'balance-deploy', version: '0.1.0', class: 'content' },
+    { id: 'roster-clemnt', version: '0.2.0', class: 'content' },
+    { id: 'appearance', version: '1.0.0', class: 'cosmetic' },
+  ] };
+  const rec = buildRecord(baseResult(), { myId: 'p1', roomMode: 'coop', content, now: 1000 });
+  const restored = normalizeRecord(JSON.parse(JSON.stringify(rec)));
+  assert.equal(isModdedRecord(restored), false);
+  const totals = aggregateStats([restored]);
+  assert.equal(totals.count, 1);
+  assert.equal(totals.trophies, 30);
+  const mixed = normalizeRecord({ ...rec, content: { ...rec.content, plugins: [...rec.content.plugins, 'other@1.0.0'] } });
+  assert.equal(isModdedRecord(mixed), true);
+  assert.equal(aggregateStats([mixed]).count, 0);
+  assert.equal(isModdedRecord({ ...restored, version: 'act1autochess' }), true);
+});
 
 describe('local stats: record building', () => {
   test('builds one full record from a raw m.result (frame + players + self marking)', () => {

@@ -1472,6 +1472,7 @@
   "插件内容未能通过校验，请刷新页面重试": "The plugin content did not pass its check — please reload the page",
   "正在载入插件内容…{pct}%": "Loading plugin content… {pct}%",
   "原版模式（按难度）": "Original mode (by difficulty)",
+  "仅启用本服平衡或干员池调整时，对局仍计入统计总览。": "Matches using only this server’s balance or roster adjustments still count toward your statistics.",
   "改变玩法的插件会改变本房间的数据与规则；这样的对局为非官方对局，不计入统计总览。": "Gameplay plugins change this room's data and rules; such a match is unofficial and stays out of the statistics overview.",
   "本服务器没有可在房间中使用的插件": "This server has no plugins for rooms",
   "适配 {app}，本服务器是 {version}（改变玩法的插件不能启用）": "Made for {app}; this server runs {version} (a gameplay plugin cannot be switched on)",

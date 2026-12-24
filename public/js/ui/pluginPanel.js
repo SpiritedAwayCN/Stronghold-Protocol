@@ -170,12 +170,12 @@ function PluginPanelBody({ open, onClose, mode, f, version, installed, room = nu
       actions=${html`<${Button} variant="primary" icon="check" onClick=${onClose}>${t('完成')}<//>`}>
     <div class="plugpanel" data-testid=${mode === 'lobby' ? 'lobby-plugin-panel' : 'plugin-panel'}>
       <p class="plugpanel__lead">
-        <span class=${cx('plugtag plugtag--static', f.count && 'is-modded', f.modded && 'is-unofficial')}>${f.count ? t('插件 ×{n}', { n: f.count }) : t('原版')}</span>
+        <span class=${cx('plugtag plugtag--static', f.count && 'is-modded', f.unofficial && 'is-unofficial')}>${f.count ? t('插件 ×{n}', { n: f.count }) : t('原版')}</span>
         ${mode === 'lobby'
           ? t('大厅启用的插件会在创建房间时自动带入；「自选编队」也会同步显示插件新增干员。')
           : t('房间的外观插件只改变画面和声音，不影响战斗；插件为非官方制作。')}
       </p>
-      ${anyContent ? html`<p class="set-hint">${t('改变玩法的插件会改变本房间的数据与规则；这样的对局为非官方对局，不计入统计总览。')}</p>` : null}
+      ${f.modded && !f.unofficial ? html`<p class="set-hint">${t('仅启用本服平衡或干员池调整时，对局仍计入统计总览。')}</p>` : anyContent ? html`<p class="set-hint">${t('改变玩法的插件会改变本房间的数据与规则；这样的对局为非官方对局，不计入统计总览。')}</p>` : null}
       ${ruleLine(f.rules) ? html`<p class="set-hint" data-testid="plugin-rules">${ruleLine(f.rules)}</p>` : null}
       <${ExtraOperatorsHint} cs=${f.modded ? f.cs : null} onOpenDiy=${onOpenDiy} />
       <${ContentState} cs=${f.modded ? f.cs : null} />

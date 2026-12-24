@@ -87,6 +87,18 @@ test('levelProgress: official settled matches before this one, each day\'s bonus
   assert.equal(again.before, p.before + 200 + 300, 'today\'s earlier full match earned the day\'s bonus');
 });
 
+test('levelProgress: local adjustments preserve certification, daily progress and trophies', () => {
+  const now = at(16, 20);
+  const content = { cs: 'a'.repeat(64), plugins: ['balance-deploy@0.1.0', 'roster-clemnt@0.1.0'] };
+  const records = [rec('previous', at(16, 9), { reward: 100, rounds: 10, trophies: 5, content })];
+  const p = S.levelProgress(records, { id: 'own', gain: 425, rounds: 14, trophies: 10, at: now, rewards: REWARDS });
+  assert.equal(p.before, 100);
+  assert.equal(p.gain, 425);
+  assert.equal(p.bonus, 300);
+  assert.equal(p.after, 825);
+  assert.equal(p.trophies, 15);
+});
+
 test('levelProgress: a match with gameplay plugins earns nothing and leaves the daily goal', () => {
   const now = at(16, 20);
   const p = S.levelProgress([rec('a', at(16, 9), { reward: 100, rounds: 10 })], { id: 'own', gain: 425, rounds: 14, trophies: 5, at: now, counted: false, rewards: REWARDS });
@@ -107,7 +119,7 @@ test('the result flow marks a 测试 match on both pages and counts it toward no
   const src = readFileSync(new URL('../../public/js/screens/settle.js', import.meta.url), 'utf8');
   assert.match(src, /<\$\{SettleTestMark\} res=\$\{res\} \/><\/div>/, 'the personal report');
   assert.match(src, /steam__tags[^\n]*<\$\{SettleTestMark\} res=\$\{res\} \/>/, 'the alliance page');
-  assert.match(src, /counted: !isTest && !isModdedRoom/);
+  assert.match(src, /counted: !isTest && countsForProgress\(content, version\)/);
 });
 
 test('levelProgress without the data\'s rewards: the rewards only, no daily goal', () => {
