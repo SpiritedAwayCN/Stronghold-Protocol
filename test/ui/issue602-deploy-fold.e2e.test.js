@@ -40,6 +40,7 @@ describe('the shop folds while deploying a piece and restores afterwards (#602)'
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     await page.goto(`${base}/dev/game-mock.html?shot=1&render=fallback&phase=PREP`, { waitUntil: 'networkidle0', timeout: 60000 });
     await page.waitForSelector('.ff-piece');
+    await page.evaluate(async () => (await import('/js/ui/settings.js')).updateSettings({ prepDeployFold: true }));
     const initial = await page.evaluate(() => JSON.parse(JSON.stringify(globalThis.__MOCK__.S().priv)));
     const sell = initial.board.find((p) => p.kind === 'chess' && !p.golden);
     await page.click(`.ff-piece[data-uid="${sell.uid}"]`);
