@@ -36,6 +36,59 @@
 
 各回合先保留学徒的出场位置，再从模板剩余的地面普通、精英单位位置中均匀取样，按实际出场时间排序。沸血骑士按数量比例穿插在沙地兽之间，不限制哪种敌人先出，也不额外推迟出场。例如第 9 回合普通战抽到 4 只沙地兽时，学徒在第 2 秒进场，沙地兽在第 7、17、41、65 秒进场，沸血骑士在第 8、39、49 秒进场。
 
+### `scasp-ali` 上的 PM2 快捷升级
+
+当前主机的仓库在 `~/Stronghold-Protocol`，PM2 应用名为 `stronghold`。本次插件只有代码和 JSON，没有新增美术资源。推送 `origin/deploy` 后，在本机执行 `ssh scasp-ali`，再在服务器的 Bash 会话中运行：
+
+```bash
+cd ~/Stronghold-Protocol
+git status --short --branch
+pm2 stop stronghold
+git pull --ff-only origin deploy
+node tools/install-local-plugins.mjs
+node tools/plugin.mjs check act3-h2-enemy-balance --strict
+node --input-type=module <<'NODE'
+import fs from 'node:fs';
+const file = 'plugins/config.json';
+const config = JSON.parse(fs.readFileSync(file, 'utf8'));
+config.default = [...new Set([...(config.default || []), 'act3-h2-enemy-balance'])];
+fs.writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
+NODE
+pm2 restart stronghold
+pm2 status stronghold
+curl -fsS http://127.0.0.1:23365/healthz
+```
+
+配置更新只追加默认插件 ID，会保留服务器自己的 `allow`、`disabled` 和其他策略。若拉取、安装或严格检查失败，先修复该步再启动 PM2。插件版本清单会让大厅在第三期下半自动启用它，并在其他版本跳过。
+
+### 从 Windows 增量同步本地提取资源
+
+基础资源由服务器按需运行 `node tools/setup.mjs --no-local --no-scenes` 下载，下载可续传。客户端提取的 `public/assets/local/`、`data/local-assets.json`、`data/local-fx.json` 和 `plugins/local-skins*` 仍从本机传输。下面用安装在 `C:\msys64` 的 rsync 和 MSYS ssh，经现有 `scasp-ali` 配置增量同步。先在仓库根目录用 PowerShell预览，再移除 `--dry-run` 执行实际同步。命令没有 `--delete`，也不传 `plugins/config.json` 或 `.studio-key`。
+
+```powershell
+$Bash = 'C:\msys64\usr\bin\bash.exe'
+$MsysHome = (& $Bash -lc 'cygpath -u "$USERPROFILE"').Trim()
+$Worktree = (Get-Location).Path.Replace('\', '/')
+$MsysWorktree = (& $Bash -lc "cygpath -u '$Worktree'").Trim()
+$Remote = 'scasp-ali:/home/scasp/Stronghold-Protocol'
+$RsyncSsh = "ssh -i $MsysHome/.ssh/id_rsa -o IdentitiesOnly=yes -F $MsysHome/.ssh/config"
+$Rsync = "/usr/bin/rsync -a --checksum --info=progress2 --dry-run -e '$RsyncSsh'"
+
+$Command = "HOME='$MsysHome' $Rsync '$MsysWorktree/public/assets/local/' '$Remote/public/assets/local/'"
+& $Bash -lc $Command
+if ($LASTEXITCODE) { throw '本地资源预览失败' }
+
+$Command = "HOME='$MsysHome' $Rsync '$MsysWorktree/data/local-assets.json' '$MsysWorktree/data/local-fx.json' '$Remote/data/'"
+& $Bash -lc $Command
+if ($LASTEXITCODE) { throw '本地索引预览失败' }
+
+$Command = "HOME='$MsysHome' $Rsync '$MsysWorktree/plugins/local-skins' '$MsysWorktree/plugins/local-skins-2' '$Remote/plugins/'"
+& $Bash -lc $Command
+if ($LASTEXITCODE) { throw '时装插件预览失败' }
+```
+
+检查预览后，把 `$Rsync` 中的 `--dry-run` 删除并重跑需要同步的命令。没有本地资源变化时不必运行这段；本次出怪插件不需要增量传输。
+
 ### 仅供本机调试的金币插件
 
 在本机运行 `node tools/install-local-plugins.mjs --debug-gold-only` 可单独安装 `debug-gold`，已有旧版时先把旧目录移出 `plugins/` 备份。房主在房间插件列表中手动启用「调试金币」，第一至第三期上下半均支持，全房间每回合基础收入为 999，第三期单人极速模拟也适用。其他收入结算效果仍然生效。调试局按非官方玩法处理。下面的部署命令不会在服务器安装此插件。
