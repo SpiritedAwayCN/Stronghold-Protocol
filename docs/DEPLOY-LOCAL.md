@@ -1,0 +1,252 @@
+# deploy 分支补充与 Linux 升级
+
+适用于基于上游 `8c3c6696`（0.4.2 发布后的 master）的源码部署。上游安装说明见 [DEPLOY.md](DEPLOY.md)，本页只记录本服差异和迁移步骤。**先准备新目录并验收，最后才重启**。重启会结束内存中的对局，回滚代码也无法找回对局。
+
+## 本服差异
+
+| 范围 | 行为 |
+| --- | --- |
+| 个人外观 | 沿用上游的提取、外观插件、选择器、召唤物和语音处理。玩家在「设置 → 外观插件」启用想用的时装包，再选时装。旧的 `data/local-skins.json` 不再读取。 |
+| 战斗表现 | 开启官方特效后，按当前已启用的时装替换特效和挂点。缺少对应资源时沿用基础效果，召唤物使用自己的挂点。保留延迟加载后的补播、部分技能绑定、宴二技能和斯卡蒂「驭浪 WR04」的模型修复。 |
+| 玩法插件 | 复用上游 Worker 池，在首战前预热。开启「作战统计」时在 Worker 内采集，统计快照只在浏览器内传递。 |
+| 界面 | 「部署时收起商店」默认关闭，保留上游三档与已存偏好，兼容旧 `deployFoldsShop`。盟约简报、选秀「本局信息」复用规程的禁用分组。Q/X 跟随上游，优先选中目标，无选中时操作悬停目标。 |
+
+两个房间插件只支持 **第二期下半**（`act2autochess`）。大厅初始版本按上游为第三期下半。房主切换版本时由上游按清单筛选，规程两版都保持上游玩法。
+
+- `balance-deploy` 调整同盟终极 15 轮休整时间、多人隐秘核心阈值（350）及六个特训敌人条目的权重（5）。明细见 [balance.json](../tools/local-plugins/balance-deploy/data/balance.json)。
+- `roster-clemnt` 将克莱门莎与流明在六阶池、自选池中的位置对调。克莱门莎侵蚀爆发叠层。乌尔比安普通 / 精锐通过原生 `SERVER_GAIN_EQUIP` 获得 1 / 2 把阿戈尔重刃，库存耗尽仍可获得，投资人重复赠送照用。没有为其他插件扩展通用赠装指令。
+- 只使用其中一个或两个玩法插件时保留本服进度与统计，仍记录内容哈希和插件身份。个人外观不影响统计，混入其他玩法插件沿用上游非官方规则。安装脚本只写缺少的文件，遇到同名文件内容不同会停下。升级时请先备份并移出旧版同名目录。
+
+## 1. 从 Windows 准备代码和私有素材
+
+在本仓库根目录用 PowerShell 执行。将示例 SSH 目标换成实际部署账户。代码单独做成完整 Git bundle，包含 `deploy` 的历史，不含工作区文件、私有素材或其他本地分支。这样服务器无需访问开发机的 Git 远端，也无需在旧历史上做 `git pull`。
+
+```powershell
+$Target = 'deploy@game.example.org'
+$Stage = '.cache/release'
+New-Item -ItemType Directory -Path $Stage -Force | Out-Null
+git rev-parse deploy
+git bundle create "$Stage/deploy.bundle" refs/heads/deploy
+if ($LASTEXITCODE) { throw '代码打包失败' }
+git bundle verify "$Stage/deploy.bundle"
+if ($LASTEXITCODE) { throw '代码包校验失败' }
+git bundle list-heads "$Stage/deploy.bundle"
+```
+
+**提取机**需有已授权使用的完整客户端和对应的 `skin_table.json`。在新检出的仓库先运行 `npm.cmd ci`，再按实际位置设置 `$Game`。备份本机旧清单和 `public/assets/local` 后，用本分支的提取器重建。已有虚拟环境可复用。表默认放在 `.cache/gamedata/excel/skin_table.json`，本服特效提取也认 `.cache/skin_table.json`。本例优先使用已有表，缺失时从第三期下半锁定的数据版本下载。若两处都有表，先确保版本一致。
+
+```powershell
+$Game = 'D:\Arknights'
+$Table = '.cache/gamedata/excel/skin_table.json'
+if (!(Test-Path -LiteralPath $Table)) { $Table = '.cache/skin_table.json' }
+if (!(Test-Path -LiteralPath $Table)) {
+  $Pin = '9a71210244df6a1db918b9637a43418c4727a5fd'
+  curl.exe -fL "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/$Pin/zh_CN/gamedata/excel/skin_table.json" -o "$Table.tmp"
+  if ($LASTEXITCODE) { throw '缺少时装表' }
+  Move-Item -LiteralPath "$Table.tmp" -Destination $Table
+}
+$Py = '.venv-extract/Scripts/python.exe'
+if (!(Test-Path -LiteralPath $Py)) { py -3.12 -m venv .venv-extract }
+& $Py -m pip install -r tools/local-extract/requirements.txt
+if ($LASTEXITCODE) { throw '安装提取依赖失败' }
+node tools/install-local-plugins.mjs
+if ($LASTEXITCODE) { throw '请检查旧插件目录' }
+& $Py tools/local-extract/extract.py --game $Game
+if ($LASTEXITCODE) { throw '本地素材提取失败' }
+& $Py tools/local-extract/extract.py --game $Game --only fx --fx-set used
+if ($LASTEXITCODE) { throw '战斗特效提取失败' }
+node tools/setup.mjs --check --no-local --no-scenes
+```
+
+全量美术提取与特效是两个作业。升级时不要给特效作业加 `--fx-add-only`，它会略过已存在的单位。旧索引即使显示版本 3 和非空 `skinFx`，仍可能缺新版技能绑定。若缺战场场景，按 [上游 §6](DEPLOY.md) 使用自己的同版场景包和客户端贴图。检查规程的 `ui/season/act3autochess` 及其 `entry` 分组。
+
+本机已迁移过的时装可直接用 `plugins/local-skins`。要从客户端**重新提取**时，改用以下可选步骤，输出到新的暂存目录。自动打包失败时按日志重新运行 `node tools/plugin.mjs pack <目录>`。同一次部署只选一套来源，保留这一套的所有分卷。
+
+```powershell
+$Out = "$Stage/skins-" + (Get-Date -Format yyyyMMddHHmmss)
+& $Py tools/local-extract/extract.py --game $Game --only skins --skin-table $Table --out $Out
+if ($LASTEXITCODE) { throw '时装提取失败' }
+$SkinRoot = "$Out/skins"
+```
+
+**传输**时在同一个 PowerShell 窗口运行。若直接复用现有插件，先设 `$SkinRoot = 'plugins'`。只打包自己的提取结果与选定的外观插件。不要上传整个 `plugins/`、工作台钥匙、调试插件、旧时装目录表或同步脚本。
+
+```powershell
+$Parts = @(Get-ChildItem -LiteralPath $SkinRoot -Directory |
+  Where-Object { $_.Name -match '^local-skins(?:-([2-9]|[1-9][0-9]+))?$' } |
+  ForEach-Object { $_.Name })
+if (!$Parts.Count) { throw '没有时装分卷' }
+foreach ($Part in $Parts) {
+  if (!(Test-Path -LiteralPath "$SkinRoot/$Part/plugin.lock.json")) { throw "请检查并打包 $Part" }
+}
+tar.exe -cf "$Stage/local.tar" public/assets/local data/local-assets.json data/local-fx.json
+if ($LASTEXITCODE) { throw '本地素材归档失败' }
+tar.exe -cf "$Stage/skins.tar" -C $SkinRoot @Parts
+if ($LASTEXITCODE) { throw '外观归档失败' }
+Push-Location $Stage
+try {
+  $Files = @('deploy.bundle', 'local.tar', 'skins.tar')
+  $Files | ForEach-Object { (Get-FileHash -Algorithm SHA256 -LiteralPath $_).Hash.ToLowerInvariant() + '  ' + $_ } |
+    Set-Content -Encoding ascii SHA256SUMS
+  ssh $Target 'umask 077 && mkdir -p ~/sp-incoming'
+  if ($LASTEXITCODE) { throw '无法准备服务器接收目录' }
+  scp @Files SHA256SUMS "${Target}:sp-incoming/"
+  if ($LASTEXITCODE) { throw '传输失败' }
+} finally { Pop-Location }
+```
+
+## 2. Linux 备份与分离升级
+
+示例假设旧仓库位于 `/opt/Stronghold-Protocol`，部署账户也是服务账户。使用 Bash、Node.js 22 或 24、npm、Git、rsync、curl 和 tar。先检查磁盘空间以及 systemd 单元的账户、路径、环境变量和启动命令。下列命令在同一个 Bash 会话内执行。
+
+```bash
+set -euo pipefail
+umask 077
+old=/opt/Stronghold-Protocol
+inbox="$HOME/sp-incoming"
+unit=stronghold.service
+stamp=$(date +%Y%m%d-%H%M%S)
+backup="$HOME/sp-backup-$stamp"
+release="/opt/stronghold-releases/$stamp"
+systemctl cat "$unit"
+node -v
+df -h /opt "$HOME"
+cd "$inbox"
+sha256sum -c SHA256SUMS
+cd "$old"
+git status --short --branch
+mkdir "$backup"
+git rev-parse HEAD > "$backup/previous-head"
+git diff HEAD --binary > "$backup/uncommitted.patch"
+cp -a plugins "$backup/"
+for f in data/local-assets.json data/local-fx.json data/local-skins.json; do
+  if [ -f "$f" ]; then cp -p "$f" "$backup/"; fi
+done
+git bundle verify "$inbox/deploy.bundle"
+git fetch --no-tags "$inbox/deploy.bundle" refs/heads/deploy
+rev=$(git rev-parse FETCH_HEAD)
+test "$rev" = "$(git bundle list-heads "$inbox/deploy.bundle" refs/heads/deploy | cut -d' ' -f1)"
+sudo install -d -o "$(id -un)" -g "$(id -gn)" -m 0750 /opt/stronghold-releases
+git worktree add --detach "$release" "$rev"
+cd "$release"
+npm ci
+node tools/install-local-plugins.mjs
+```
+
+保留旧仓库及其 `.git`，新工作树仍使用这个对象库。若服务设置了 `SP_PLUGINS=off` 或 `fixed`，需先核对它对房间策略的覆盖。下例是仅安装本页插件的新目录。若旧服有其他准入限制，合并原策略后再切换。服务账户有权读取的旧钥匙只在服务器本地沿用。
+
+```bash
+tar -xf "$inbox/local.tar" -C "$release"
+tar -xf "$inbox/skins.tar" -C "$release/plugins"
+if [ -f "$old/plugins/.studio-key" ]; then
+  install -m 0600 "$old/plugins/.studio-key" plugins/.studio-key
+fi
+cat > plugins/config.json <<'JSON'
+{
+  "rooms": "host",
+  "default": ["balance-deploy", "roster-clemnt"],
+  "allow": ["balance-deploy", "roster-clemnt"],
+  "classes": { "cosmetic": true, "content": true }
+}
+JSON
+```
+
+## 3. 下载基础资源并验收
+
+基础素材和字体另行同步。可从已有同版本、获得授权的私有资源库增量下载，下面的 `library` 指向该机项目的 `public/`。也可挂载自己的资源库，把它改为本地路径。先复用旧服务器文件，再按校验和补齐新文件和内容变化，排除上一步已独立提取的 `local/`。没有 `--delete`，旧版本目录保持原样。背景音乐只沿用自己已获授权的本地文件。
+
+```bash
+mkdir -p public/assets public/fonts
+if [ -d "$old/public/assets" ]; then
+  rsync -a --exclude=/local/ "$old/public/assets/" public/assets/
+fi
+if [ -d "$old/public/fonts" ]; then
+  rsync -a "$old/public/fonts/" public/fonts/
+fi
+library='assets@files.example.org:/srv/stronghold/0.4.2/public'
+rsync -ac --partial --info=progress2 --exclude=/local/ --exclude=/audio/bgm/ "$library/assets/" public/assets/
+rsync -ac --partial --info=progress2 "$library/fonts/" public/fonts/
+```
+
+若没有现成资源库，可以用下面的 Bash 命令替代从 `library` 下载的两行。它在独立的临时目录运行这一版的基础素材下载器，按下载清单排除背景音乐，再复制素材和字体。服务工作树的下载器和 `data/assets.json` 保持原样。只在有权使用素材时执行。保留 `stage` 便于检查下载报告或断点续传。
+
+```bash
+cd "$release"
+mkdir -p .cache
+stage=$(mktemp -d "$release/.cache/asset-stage-XXXXXXXX")
+git archive HEAD | tar -xf - -C "$stage"
+(
+  cd "$stage"
+  node --input-type=module <<'JS'
+import fs from 'node:fs';
+const path = 'tools/fetch-assets.mjs';
+const source = fs.readFileSync(path, 'utf8');
+const plan = 'const leaves = collectLeaves(plan.template);';
+if (!source.includes(plan)) throw new Error('下载计划已变化，请先核对版本');
+fs.writeFileSync(path, source.replace(plan, `const leaves = collectLeaves(plan.template)
+    .filter(({ leaf }) => leaf.alts.every(a => !a.rel.startsWith('audio/bgm/')));`));
+JS
+  node tools/fetch-assets.mjs --asset-source=direct --concurrency=6 --allow-shrink
+)
+rsync -a --exclude=/local/ --exclude=/audio/bgm/ "$stage/public/assets/" public/assets/
+rsync -a "$stage/public/fonts/" public/fonts/
+```
+
+`--allow-shrink` 仅用于上述临时副本，因为它的清单排除了音乐。不要在服务工作树上运行该参数。需要镜像时将 `direct` 换成 `mirror`。失败时查看 `$stage/.cache/assets-report.json`，在该临时目录重跑下载器后再同步两个目录。
+
+若资源在 Windows 电脑上，可在已补齐资源的项目根目录通过 PowerShell 执行以下命令，替代上面两条从 `library` 下载的命令。在 Linux 新目录用 `tar -xf "$inbox/base.tar"` 解包。缺少的背景音乐如需使用，从本地已授权的媒体库恢复到 `public/assets/audio/bgm/`。
+
+```powershell
+tar.exe -cf "$Stage/base.tar" --exclude=public/assets/local --exclude=public/assets/audio/bgm public/assets public/fonts
+if ($LASTEXITCODE) { throw '基础素材归档失败' }
+Get-FileHash -Algorithm SHA256 "$Stage/base.tar"
+scp "$Stage/base.tar" "${Target}:sp-incoming/"
+```
+
+验收时检查工具输出。setup 遇到缺图、缺音或分组不全时可能只给警告。先核对缺失清单，确认可接受的降级项，避免仅凭退出码切换。
+
+```bash
+cd "$release"
+node tools/setup.mjs --check --no-local --no-scenes
+node tools/doctor.mjs
+node tools/plugin.mjs check --strict
+git diff --exit-code HEAD -- data/
+node -e 'const x=require("./public/assets/local/fx/index.json"); const n=Object.keys(x.skinFx||{}).length; console.log("skinFx",n); if(!n) process.exit(1)'
+node --test test/render/vfx-*.test.js test/plugins/roster-clemnt.test.js
+(
+  HOST=127.0.0.1 PORT=3101 node server/index.js > "$backup/staging.log" 2>&1 &
+  pid=$!
+  trap 'kill "$pid" 2>/dev/null || true' EXIT
+  curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:3101/healthz
+  kill -0 "$pid"
+)
+```
+
+上面的预检会自动停止临时进程。需要浏览器验收时，在新目录单独运行 `HOST=127.0.0.1 PORT=3101 node server/index.js`，再从电脑执行 `ssh -N -L 3101:127.0.0.1:3101 deploy@game.example.org` 并访问 `http://127.0.0.1:3101`。确认第二期下半房间预置两个玩法插件，切到规程不带入。启用个人外观并换装，检查模型、召唤物和命中特效，再停用插件检查还原。
+
+## 4. 切换与回滚
+
+以下仅适用于 [上游 systemd 示例](DEPLOY.md) 的相对入口 `ExecStart=/usr/bin/node server/index.js`。若使用绝对入口、容器挂载、额外静态目录或其他进程管理方式，同步更换对应路径。先确认没有进行中的对局。记录本次新增的 drop-in 路径，保留原有配置。
+
+```bash
+drop="/etc/systemd/system/$unit.d/99-deploy-$stamp.conf"
+test ! -e "$drop"
+printf '%s\n' "$drop" > "$backup/drop-in"
+sudo mkdir -p "/etc/systemd/system/$unit.d"
+printf '[Service]\nWorkingDirectory=%s\n' "$release" | sudo tee "$drop" >/dev/null
+sudo systemctl daemon-reload
+sudo systemctl restart "$unit"
+systemctl show "$unit" -p WorkingDirectory -p ActiveState
+curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/healthz
+sudo journalctl -u "$unit" -n 40 --no-pager
+```
+
+若启动失败或验收异常，只移除本次新增的配置。重新连接后请先从备份目录的 `drop-in` 核对并恢复变量 `drop`，把 `unit` 设回实际服务名。端口按现场配置替换。
+
+```bash
+sudo rm -- "$drop"
+sudo systemctl daemon-reload
+sudo systemctl restart "$unit"
+systemctl show "$unit" -p WorkingDirectory -p ActiveState
+curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/healthz
+```

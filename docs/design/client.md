@@ -1617,3 +1617,7 @@ The button and shortcut permit Ready with pending overflow after a confirmation 
 will be destroyed on battle entry; summons return next prep. Funds and unused-command reminders share the same
 dialog. Muting the command reminder never suppresses the overflow warning. Source: official multiplayer Ultimate
 screenshots supplied 2026-11-27.
+
+## deploy 分支补充
+
+部署时收起商店仍有三档，未设置时关闭。已保存的 `prepDeployFold` 优先，其次读取旧 `deployFoldsShop`。盟约简报和选秀弹窗沿用规程的禁用分组，共有成员可分别列在多个盟约下，总数去重，未分组成员保留。玩法插件首战预热复用已有 Worker，作战统计按需在同一 Worker 内采集。

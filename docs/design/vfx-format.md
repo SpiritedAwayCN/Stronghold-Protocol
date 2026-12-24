@@ -1972,3 +1972,7 @@ The named-key run preserves existing `used` entries. To rebuild the entire used 
 Preparation reuses battle idle and landing markers [ASSUMED]; it plays no cannon birth effect. Scouting a teammate's
 preparation board keeps its static devices, including after a stage rebuild or 2D/3D switch. Cannon death uses the
 native destruction effect, or the generic death fallback when it is unavailable, without crate-break debris.
+
+## deploy 分支补充
+
+本服提取器从战斗时装预制体读取 `CharacterSkinHooker`，把特效替换表和挂点写入 `index.json` 的 `skinFx[官方时装 ID]`。效果归属跟随施放者，落点仍取实际目标的挂点。召唤物不套用主人的特效表。缺少时装、替换项或对应资源时回落到基础表现。宴二技能按普通攻击动作处理，借用模型时按使用者的天赋与模组筛选表现 [ASSUMED]。

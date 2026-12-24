@@ -2545,3 +2545,7 @@ not inferred from effect names or prose: this API does not automatically transla
 Studio aggregate writes and staged candidates read `plugin.json` before applying the class ceiling. Replacing the manifest
 uses the incoming class; invalid JSON or an unknown class receives the 200 MB default, and a missing manifest retains the
 512 MB outer ceiling until its class is known. These are [ASSUMED] authoring limits, not game rules (§37.17).
+
+## deploy 分支补充
+
+本服的 `balance-deploy` 和 `roster-clemnt` 以 `manifest.versions` 限定第二期下半，运行 `node tools/install-local-plugins.mjs` 安装。乌尔比安复用原生固定赠装。插件准入、个人时装包及本服进度例外见 [本服部署说明](DEPLOY-LOCAL.md)。

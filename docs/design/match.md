@@ -515,3 +515,7 @@ and effect key; ordinary and elite copies, rebuy and later rounds share it, whil
 traits using the copied-from operator and investor repeats advancing once each. No official state-layout claim is made.
 Other garrison counters are unchanged. No persistence or replay infrastructure is introduced by this fix. Runtime text is handled separately by #926, which reads
 shared counters when present and otherwise keeps the legacy display path; this payout fix builds independently.
+
+## deploy 分支补充
+
+第二期下半可用本服的部署平衡与克莱门莎干员池插件，规则与数值见 [本服差异](../DEPLOY-LOCAL.md)。仅使用这两款中的一种或两种时允许本服进度与统计，房间内容哈希和战斗校验照常保留。

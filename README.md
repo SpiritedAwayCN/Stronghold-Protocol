@@ -281,3 +281,7 @@ An **unofficial, non-commercial fan remake** of Arknights' seasonal auto-chess t
 - **Disclaimer:** not affiliated with or endorsed by Hypergryph or Yostar. All Arknights names, art, audio, text and data are © their respective owners and are **not** covered by this project's GPL licence. For study and personal non-commercial use only — no selling, paid distribution, paid servers or monetisation of any kind. Content will be removed on request of the rights holders. Provided "as is", without warranty.
 - **License:** code GPL-3.0-or-later ([LICENSE](LICENSE)); game assets excluded.
 - **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md) (an English summary at its end); the code map is [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## deploy 分支补充
+
+本服沿用上游外观插件和换装选择器，增加时装战斗特效、部分模型修复及第二期下半的两款玩法插件。玩家需先在「设置 → 外观插件」启用时装包。完整差异、安装命令、Linux 升级与回滚见 [本服部署说明](docs/DEPLOY-LOCAL.md)。

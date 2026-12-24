@@ -430,3 +430,7 @@ exists) gets no section rather than an empty grid.
 - **A 自选 slot's own record has `charId: null`**, so it wears its **pick's** operator's skin — the slot has no body of
   its own. The picker offers the appearance while picking that operator, and the choice is kept per operator, so
   changing the slot's operator changes the appearance with it.
+
+## deploy 分支补充
+
+本服在上游的个人外观选择之上增加战斗特效。已启用的时装按官方 ID 查询 `index.json` 的 `skinFx`，不再读取旧目录表。安装与提取见 [本服部署说明](DEPLOY-LOCAL.md)。
