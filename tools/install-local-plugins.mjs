@@ -3,9 +3,9 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const defaults = fileURLToPath(new URL('../plugins/', import.meta.url));
-export function installLocalPlugins(pluginsDir = defaults) {
+export function installLocalPlugins(pluginsDir = defaults, { debugGoldOnly = false } = {}) {
   const sources = fileURLToPath(new URL('./local-plugins/', import.meta.url));
-  const ids = ['roster-clemnt', 'balance-deploy'];
+  const ids = debugGoldOnly ? ['debug-gold'] : ['roster-clemnt', 'balance-deploy'];
   const files = [];
   for (const id of ids) {
     const source = path.join(sources, id);
@@ -28,5 +28,5 @@ export function installLocalPlugins(pluginsDir = defaults) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  console.log('Installed:', installLocalPlugins().join(', '));
+  console.log('Installed:', installLocalPlugins(defaults, { debugGoldOnly: process.argv.includes('--debug-gold-only') }).join(', '));
 }

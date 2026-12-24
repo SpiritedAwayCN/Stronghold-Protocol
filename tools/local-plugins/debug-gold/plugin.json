@@ -1,0 +1,17 @@
+{
+  "manifest": 2,
+  "id": "debug-gold",
+  "name": { "zh": "调试金币", "en": "Debug gold" },
+  "description": { "zh": "调试用，全房间每回合基础收入为 999，含规程单人极速模拟。", "en": "For testing. Set base income to 999 per round for every seat, including solo Fast in Regulation." },
+  "version": "0.2.0",
+  "app": ">=0.4.2 <0.5.0",
+  "api": 1,
+  "class": "content",
+  "scope": ["room"],
+  "versions": ["act2autochess", "act2autochess@V2_1", "act1autochess", "act1autochess@V1_1", "act3autochess@V3_1", "act3autochess@V3_1_1"],
+  "sourceLang": "zh",
+  "authors": ["DEBUG"],
+  "license": "MIT",
+  "permissions": ["data.patch"],
+  "data": ["data/debug-gold.json"]
+}

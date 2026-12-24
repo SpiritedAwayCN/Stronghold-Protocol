@@ -1,0 +1,26 @@
+{
+  "patch": 1,
+  "ops": [
+    {
+      "op": "merge",
+      "file": "config",
+      "path": ["economy"],
+      "value": {
+        "income": [0, 999, 999, 999, 999, 999, 999, 999, 999, 999, 999, 999, 999, 999, 999, 999],
+        "incomeFormula": "999",
+        "incomeCap": 999
+      }
+    },
+    {
+      "op": "merge",
+      "file": "config",
+      "path": ["modes", "mode_single_funny"],
+      "value": {
+        "economy": {
+          "income": [0, 999, 999, 999, 999, 999, 999, 999, 999, 999, 999, 999, 999, 999, 999, 999],
+          "incomeFormula": "999"
+        }
+      }
+    }
+  ]
+}
