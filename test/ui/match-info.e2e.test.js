@@ -210,7 +210,7 @@ describe('GitHub #8 and #484: 本局信息 in the strategy draft (real server, h
     const want = await truth(page);
     assert.deepEqual(want.off, [...OFF_FUNNY].sort(), '标准模拟 switches the official 10 bonds off');
     assert.deepEqual(greyedOf(brief), want.greyed, 'the briefing greys D ∪ the mode\'s inactive bonds');
-    assert.deepEqual(brief.banned, want.names, 'the briefing\'s banned operators, by tier');
+    assert.deepEqual(new Set(brief.banned), new Set(want.names), 'the briefing lists all banned operators');
     assert.equal(brief.count, String(want.names.length));
     assert.match(brief.legend, /或本模式禁用/);
     assert.ok(brief.leader.name, 'the leader is announced');
@@ -305,7 +305,7 @@ describe('GitHub #8 and #484: 本局信息 in the strategy draft (real server, h
     assert.deepEqual(tab.off.sort(), brief.bonds.filter((b) => b.off).map((b) => b.name).sort(), 'the same greyed bonds');
     const per = (await truth(page)).per;
     for (const [name, n] of Object.entries(tab.ban)) if (n) assert.equal(n, String(per[name] || 0), `${name}: the badge counts the server's banned members`);
-    assert.deepEqual(tab.banned, brief.banned, 'the same banned operators, in the same (tier) order');
+    assert.deepEqual(tab.banned, want.names, 'the same banned operators, in the same (tier) order');
     assert.equal(tab.count, brief.count);
     await shot(page, 'solo-ingame-tab');
     assert.deepEqual(p.problems, []);
@@ -420,7 +420,7 @@ describe('GitHub #8 and #484: 本局信息 in the strategy draft (real server, h
     assert.equal(want.greyed.length, 7, '3 core + 4 add-on bonds drawn');
     for (const [p, info] of briefs) {
       assert.deepEqual(greyedOf(info), want.greyed, `${p.name}: briefing greyed`);
-      assert.deepEqual(info.banned, want.names, `${p.name}: briefing banned`);
+      assert.deepEqual(new Set(info.banned), new Set(want.names), `${p.name}: briefing banned`);
       assert.doesNotMatch(info.legend, /本模式禁用/);
     }
     assert.deepEqual(briefs.get(b), briefs.get(a), 'both players see the same briefing');
@@ -537,7 +537,7 @@ describe('GitHub #8 and #484: 本局信息 in the strategy draft (real server, h
       await sleep(200);
       const bannedVisible = await ph.page.evaluate(() => {
         const body = document.querySelector('.minfo-dlg .modal__body').getBoundingClientRect();
-        const g = document.querySelector('.minfo-dlg .brief-banned__grid').getBoundingClientRect();
+        const g = document.querySelector('.minfo-dlg .brief-banned__grid').lastElementChild.getBoundingClientRect();
         return g.top >= body.top - 1 && g.bottom <= body.bottom + 1;
       });
       assert.ok(bannedVisible, `${w}×${h}: the banned operators scrolled into view`);

@@ -153,7 +153,14 @@ test('BannedOperators: the count and dimmed avatars in tier order; none ⇒ 本�
   const block = BannedOperators({ model: m });
   assert.match(textOf(block), /本局禁用干员BANNED OPERATORS4/);
   const thumbs = [...walk(block)].filter((v) => v.type === UnitThumb);
-  assert.deepEqual(thumbs.map((v) => v.props.id), m.banned);
+  assert.deepEqual(new Set(thumbs.map((v) => v.props.id)), new Set(m.banned));
+  const rows = [...walk(block)].filter((v) => hasClass(v, 'brief-banned__row'));
+  const active = [...m.core, ...m.addon].filter(b => m.perBond.get(b.bondId));
+  assert.deepEqual(rows.map(v => v.props['data-bond']), active.map(b => b.bondId));
+  rows.forEach((row, i) => {
+    assert.deepEqual([...walk(row)].filter(v => v.type === UnitThumb).map(v => v.props.id),
+      m.banned.filter(id => active[i].visibleMembers.includes(id)));
+  });
   assert.ok(thumbs.every((v) => v.props.kind === 'chess' && v.props.dim === true && v.props.size === 'sm'));
   const none = BannedOperators({ model: matchInfoModel({}, SRC('mode_single_normal')) });
   assert.match(textOf(none), /本局没有禁用干员/);

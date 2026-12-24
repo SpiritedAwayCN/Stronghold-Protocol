@@ -389,10 +389,23 @@
 .minfo-dlg .brief-legend { margin-top: 0; font-size: max(.14rem, 10px); }
 .minfo-dlg .brief-legend__off { width: max(.16rem, 9px); height: max(.16rem, 9px); }
 .minfo-dlg .brief-banned__n { font-size: max(.22rem, 13px); }
-.minfo-dlg .brief-banned__grid { grid-template-columns: repeat(auto-fill, minmax(max(.6rem, 32px, calc(34px * var(--sp-ui, 1))), 1fr)); gap: max(.08rem, calc(3px * var(--sp-ui, 1))); }
-.minfo-dlg .brief-banned__grid .uthumb { --ut: max(.6rem, 32px, calc(34px * var(--sp-ui, 1))); }
+.minfo-dlg .brief-banned__grid { --ban-size: max(.6rem, 32px, calc(34px * var(--sp-ui, 1))); gap: max(.08rem, calc(3px * var(--sp-ui, 1))); }
 .minfo-dlg .brief-banned__diy { font-size: max(.14rem, 12px); }
 .minfo-dlg .t-dim { font-size: max(.16rem, 10px); }
+/* In the two-column dialog let the groups share the full width below the enemies and bonds. */
+@media (min-width: 1001px) {
+  .minfo-dlg__content.has-enemies { row-gap: .12rem; }
+  .minfo-dlg__content.has-enemies .minfo-dlg__bonds { display: contents; }
+  .minfo-dlg__content.has-enemies .minfo-dlg__enemies { grid-row: 1 / 4; }
+  .minfo-dlg__content.has-enemies .brief-banned { grid-column: 1 / -1; padding-block: .12rem; }
+  .minfo-dlg .brief-banned__grid {
+    --ban-size: max(.38rem, 32px);
+    grid-template-columns: repeat(auto-fit, minmax(max(3.75rem, 264px), 1fr));
+    gap: .14rem .2rem;
+  }
+  .minfo-dlg .brief-banned__row { column-gap: .12rem; }
+  .minfo-dlg .brief-banned__members { gap: .04rem; }
+}
 @media (max-width: 1000px) {
   .modal__box.minfo-dlg { width: min(max(12rem, 32px, calc(600px * var(--sp-ui, 1))), calc(100vw - .6rem - var(--sa-l, 0px) - var(--sa-r, 0px))); }
   .minfo-dlg__content.has-enemies { grid-template-columns: minmax(0, 1fr); }

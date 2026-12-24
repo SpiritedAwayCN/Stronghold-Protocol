@@ -261,16 +261,41 @@ export function MatchLegend({ model }) {
   return html`<p class="brief-legend"><span class="brief-legend__off"></span>${t(model.regulation ? REGULATION_BOND_LEGEND : N_('灰色：部分盟约所含干员阵容不完整（仍可通过其他盟约的干员或装备激活）'))}${model.sets.off.size ? t('，或本模式禁用') : ''}</p>`;
 }
 
+/** Shared by the official 规程 briefing, the 盟约 briefing and the draft dialog. */
+function bannedGroups(model, banned) {
+  const order = new Map(banned.map((id, i) => [id, i]));
+  const claimed = new Set();
+  const groups = [];
+  for (const bond of [...(model?.core || []), ...(model?.addon || [])]) {
+    if (!model.stateOf?.(bond.bondId)) continue; // a lit bond lists nobody
+    const members = (Array.isArray(bond.visibleMembers) ? bond.visibleMembers : [])
+      .filter((id) => order.has(id))
+      .sort((a, b) => order.get(a) - order.get(b));
+    if (!members.length) continue;
+    for (const id of members) claimed.add(id);
+    groups.push({ bond, members });
+  }
+  const rest = banned.filter((id) => !claimed.has(id));
+  return { groups, rest };
+}
+
 /**
- * 本局禁用干员: the count and the greyed avatars by tier.
+ * 本局禁用干员: unique count and greyed avatars by tier inside each disabled bond.
  * @param {{ model: MatchInfoModel }} props
  */
 export function BannedOperators({ model }) {
   const { banned } = model;
+  const { groups, rest } = bannedGroups(model, banned);
+  const assets = data.get('assets');
+  const thumb = (id) => html`<${UnitThumb} key=${id} kind="chess" ownerId=${null} id=${id} size="sm" dim=${true} />`;
   return html`<div class="brief-banned">
     <h3 class="brief-h"><span>${t('本局禁用干员')}</span><${MicroLabel}>BANNED OPERATORS</${MicroLabel}><b class="num brief-banned__n">${banned.length}</b></h3>
     ${banned.length ? html`<div class="brief-banned__grid">
-      ${banned.map((id) => html`<${UnitThumb} key=${id} kind="chess" ownerId=${null} id=${id} size="sm" dim=${true} />`)}
+      ${groups.map(({ bond, members }) => html`<div class="brief-banned__row" key=${bond.bondId} data-bond=${bond.bondId}>
+        <${BondDisc} name=${bond.name} icon=${bondIconUrl(assets, bond.bondId)} disabled=${true} size="sm" showName=${false} />
+        <div class="brief-banned__members">${members.map(thumb)}</div>
+      </div>`)}
+      ${rest.length ? html`<div class="brief-banned__members">${rest.map(thumb)}</div>` : null}
     </div>` : html`<p class="t-dim">${t('本局没有禁用干员')}</p>`}
     <${DiyBannedLine} model=${model} />
   </div>`;
@@ -298,24 +323,12 @@ export function BannedThumb({ id }) {
  * two greyed bonds is listed under each (the recording repeats them). Ids under no greyed bond stay, with no invented header.
  * Each operator is a BannedThumb and a bond of the drawn set keeps the official 阵容不完整 corner here as in its row
  * (recording BV1hmWL6fEmQ 0:13; until round 83 small dim avatars with no mark under a ✕ disc — GitHub report
- * 「没有显示ban了哪些」). The flat BannedOperators grid is unchanged (the draft dialog and every other version).
+ * 「没有显示ban了哪些」).
  * @param {{ model: MatchInfoModel, onBond?: (id:string)=>void }} props
  */
 export function BannedByBond({ model, onBond }) {
   const banned = model?.banned || [];
-  const order = new Map(banned.map((id, i) => [id, i]));
-  const claimed = new Set();
-  const groups = [];
-  for (const bond of [...(model?.core || []), ...(model?.addon || [])]) {
-    if (!model.stateOf?.(bond.bondId)) continue; // a lit bond lists nobody
-    const members = (Array.isArray(bond.visibleMembers) ? bond.visibleMembers : [])
-      .filter((id) => order.has(id))
-      .sort((a, b) => order.get(a) - order.get(b));
-    if (!members.length) continue;
-    for (const id of members) claimed.add(id);
-    groups.push({ bond, members });
-  }
-  const rest = banned.filter((id) => !claimed.has(id));
+  const { groups, rest } = bannedGroups(model, banned);
   const m = data.get('assets');
   return html`<div class="brief-banned reg-banned">
     <${RegulationHead} title=${t('本局禁用干员')} />

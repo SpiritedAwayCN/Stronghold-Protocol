@@ -76,8 +76,11 @@
 
 .brief-banned { padding: .16rem .2rem .2rem; background: rgba(12, 15, 14, .80); background: color-mix(in srgb, var(--bg-0) 80%, transparent); border: 1px solid var(--line); }
 .brief-banned__n { margin-left: auto; font-size: calc(.22 * var(--t)); color: var(--red-premium); }
-.brief-banned__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(.6rem, 1fr)); gap: .08rem; }
-.brief-banned__grid .uthumb { --ut: .6rem; }
+.brief-banned__grid { --ban-size: .6rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .12rem; }
+.brief-banned__row { display: grid; grid-template-columns: var(--ban-size) minmax(0, 1fr); align-items: center; gap: .16rem; }
+.brief-banned__row .bond { --disc: var(--ban-size); }
+.brief-banned__members { display: flex; flex-wrap: wrap; gap: .08rem; min-width: 0; }
+.brief-banned__grid .uthumb { --ut: var(--ban-size); }
 /* 0.2.0: the player's own 自选 pieces out of the shop this match (ui/matchInfo.js DiyBannedLine; m.private.diyBanned) */
 .brief-banned__diy { margin: .1rem 0 0; font-size: calc(.14 * var(--t)); line-height: 1.5; color: var(--text-dim, #b8c2bf); }
 .diybanned__tag { display: inline-block; margin-right: .06rem; padding: .01rem .06rem; font-size: calc(.12 * var(--t)); font-weight: 700;
@@ -162,8 +165,7 @@
 .brief .brief-bond .bond { --disc: 1.1rem; }
 .brief .brief-bond .bond__name { font-size: calc(.22 * var(--t)); color: #d6dada; }
 .brief .brief-legend { margin: -.1rem .4rem .22rem .78rem; font-size: calc(.16 * var(--t)); }
-.brief .brief-banned__grid { grid-template-columns: repeat(auto-fill, minmax(1.2rem, 1fr)); gap: .14rem; padding: .28rem .4rem .3rem .78rem; }
-.brief .brief-banned__grid .uthumb { --ut: 1.2rem; }
+.brief .brief-banned__grid { --ban-size: 1.2rem; gap: .14rem; padding: .28rem .4rem .3rem .78rem; }
 .brief .brief-banned > .t-dim, .brief .brief-banned__diy { margin: .2rem .4rem .26rem .78rem; }
 
 /* 已就绪 x/N over the bracketed pips, 准备就绪 */
