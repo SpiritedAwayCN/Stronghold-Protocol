@@ -12,9 +12,10 @@
 | 界面 | 「部署时收起商店」默认关闭，保留上游三档与已存偏好，兼容旧 `deployFoldsShop`。盟约简报、选秀「本局信息」复用规程的禁用分组。Q/X 跟随上游，优先选中目标，无选中时操作悬停目标。 |
 | 规程商店 | 缺少主题卡面布局时，阶级与价格分列顶部，盟约图标和名称排在下方，职业图标、干员名和装备名使用深青渐变底栏与浅色图文。已加载的主题卡面沿用各自的布局。 |
 
-默认安装的 `balance-deploy` 和 `roster-clemnt` 只支持 **第二期下半**（`act2autochess`）。`act3-h2-enemy-balance` 只支持 **第三期下半**（`act3autochess@V3_1_1`），并由大厅按插件版本清单筛选。大厅初始版本按上游为第三期下半。房主切换版本时由上游按清单筛选，第三期上半继续使用上游玩法。
+默认安装的 `balance-deploy` 和 `roster-clemnt` 只支持 **第二期下半**（`act2autochess`）。`act3-balance-deploy` 同时支持 **第三期上半和下半**（`act3autochess@V3_1`、`act3autochess@V3_1_1`），只调整准备时间与多人隐秘核心解锁门槛。`act3-h2-enemy-balance` 只支持 **第三期下半**（`act3autochess@V3_1_1`），并由大厅按插件版本清单筛选。大厅初始版本按上游为第三期下半。房主切换版本时由上游按清单筛选插件。
 
 - `balance-deploy` 调整同盟终极 15 轮休整时间、多人隐秘核心阈值（350）及六个特训敌人条目的权重（5）。明细见 [balance.json](../tools/local-plugins/balance-deploy/data/balance.json)。
+- `act3-balance-deploy` 复制第二期的同盟终极准备时间调整和多人隐秘核心阈值（350），适用于第三期上半、下半，不修改出怪权重。明细见 [balance.json](../tools/local-plugins/act3-balance-deploy/data/balance.json)。
 - `roster-clemnt` 将克莱门莎与流明在六阶池、自选池中的位置对调。克莱门莎侵蚀爆发叠层。乌尔比安普通 / 精锐通过原生 `SERVER_GAIN_EQUIP` 获得 1 / 2 把阿戈尔重刃，库存耗尽仍可获得，投资人重复赠送照用。没有为其他插件扩展通用赠装指令。
 - `act3-h2-enemy-balance` 调整下文的锋盔骑士怪组，恢复粹影魂灵法骸权重、第三期下半相对第三期上半已变更的 15 项敌人数换算系数，以及同盟终极的旧生命倍率、移速和末轮攻速加成。注能魂灵法骸的出场区间保持上游当前设置。明细见 [balance.json](../tools/local-plugins/act3-h2-enemy-balance/data/balance.json)。
 - 只使用本服玩法插件时保留本服进度与统计，仍记录内容哈希和插件身份。个人外观不影响统计，混入其他玩法插件沿用上游非官方规则。安装脚本只写缺少的文件，遇到同名文件内容不同会停下。升级时请先备份并移出旧版同名目录。
@@ -250,8 +251,8 @@ fi
 cat > plugins/config.json <<'JSON'
 {
   "rooms": "host",
-  "default": ["balance-deploy", "roster-clemnt", "act3-h2-enemy-balance"],
-  "allow": ["balance-deploy", "roster-clemnt", "act3-h2-enemy-balance"],
+  "default": ["balance-deploy", "roster-clemnt", "act3-h2-enemy-balance", "act3-balance-deploy"],
+  "allow": ["balance-deploy", "roster-clemnt", "act3-h2-enemy-balance", "act3-balance-deploy"],
   "classes": { "cosmetic": true, "content": true }
 }
 JSON

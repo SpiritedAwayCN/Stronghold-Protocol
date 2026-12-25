@@ -1,0 +1,34 @@
+{
+  "manifest": 2,
+  "id": "act3-balance-deploy",
+  "name": {
+    "zh": "第三期准备与隐秘解锁平衡",
+    "en": "Regulation preparation and hidden-core balance"
+  },
+  "description": {
+    "zh": "调整第三期上下半同盟终极准备时间与多人隐秘核心解锁门槛，不修改敌人出场权重。",
+    "en": "Adjusts final-assault preparation times and the co-op Hidden Core unlock threshold in both regulation periods."
+  },
+  "version": "0.1.0",
+  "app": ">=0.4.2 <0.5.0",
+  "api": 1,
+  "class": "content",
+  "scope": [
+    "room"
+  ],
+  "versions": [
+    "act3autochess@V3_1",
+    "act3autochess@V3_1_1"
+  ],
+  "sourceLang": "zh",
+  "authors": [
+    "SpiritedAwayCN"
+  ],
+  "license": "MIT",
+  "permissions": [
+    "data.patch"
+  ],
+  "data": [
+    "data/balance.json"
+  ]
+}

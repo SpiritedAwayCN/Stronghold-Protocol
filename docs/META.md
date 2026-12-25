@@ -1540,4 +1540,6 @@ ranking as recorded by PRTS. The existing covenant 余 strategy still skips `noS
 
 ## deploy 分支补充
 
+第三期上下半默认启用 `act3-balance-deploy`，只调整同盟终极准备时间和多人隐秘核心解锁门槛。版本范围与数值见[本服部署说明](DEPLOY-LOCAL.md)。
+
 第三期下半本服插件的独立复苏怪组由 `server/match/waves.js` 的 `groupOnlySpawns` 生成。普通轮和首领轮共用同一套出场逻辑，详见[锋盔骑士怪组](DEPLOY-LOCAL.md#第三期下半的锋盔骑士怪组)。
