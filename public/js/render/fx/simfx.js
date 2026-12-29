@@ -236,6 +236,7 @@ export class FxSim {
           this._lock(lv, ex.src ?? null, lv ? lv.x : at.x, lv ? lv.y : at.y, lv ? bodyZ(cam, lv, SHOT_HEIGHT.aim) : at.z + 0.55, !!ex.hold);
           break;
         }
+        // a mark / reticle on the ground (the sim sends one every 0.12 s while the skill is aiming)
         const v = at.v;
         const hz = v ? (v.z || 0) + (v.hover || 0) + (v._headTiles || 1.2) + 0.25 : at.z + 1.4;
         const q = cam.project(at.x, at.y, hz, this._q);
