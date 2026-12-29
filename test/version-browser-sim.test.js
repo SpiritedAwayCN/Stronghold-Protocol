@@ -14,6 +14,7 @@ import { setGameData, isVersionData } from '../server/sim/content/support/index.
 import { officialKitKey } from '../server/sim/content/index.js';
 import { battleEffectOf } from '../server/sim/content/items/battle.js';
 import { setSimData } from '../server/sim/simdata.js';
+import { makeBattle } from './helpers/battleHarness.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = pathToFileURL(path.join(ROOT, 'server/sim')).href + '/';
@@ -28,6 +29,13 @@ test('a 第一期下半 set simulated on the page runs the version host\'s kits 
   assert.ok(Object.isFrozen(sim.raw.config));
   setGameData(sim.raw); // the /data.js stand-in
   assert.equal(isVersionData(), true);
+  // The page gets only config.version. First-period leaders must still reject erosion here.
+  const h = makeBattle({ kind: 'boss', round: 14, autoFinish: false });
+  h.step();
+  const leader = h.spawn('enemy_9017_achunt', { tag: 'boss', pos: [3, 9] });
+  h.b.dealElementDamage({ target: leader, element: 'erosion', amount: 100 });
+  assert.equal(leader.elem.erosion, 0);
+  assert.deepEqual(h.b.errors, []);
   // 50 chess ids of 第一期下半 name other operators than in 第二期下半: each gets the kit the host gives it
   let reused = 0;
   const def = JSON.parse(readFileSync(path.join(ROOT, 'data/chess.json'), 'utf8'));

@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { getVersionData } from '../../server/data.js';
+import { DataSource } from '../../server/sim/simdata.js';
+import { setGameData } from '../../server/sim/content/support/index.js';
 import { KITTED_CHARS } from '../../server/sim/content/kits/index.js';
 import { diyPool } from '../../shared/diy.js';
 import { performAttack, effectiveProfile } from '../../server/sim/ai.js';
@@ -318,6 +321,42 @@ for (const elite of [false, true]) test(`风暴潮 splash uses the published 1.1
   approx(hp[4] - edge.hp, u.s.atk, 'a 0.1 collider overlapping radius 1.1 is splashed');
   done(h);
 });
+
+for (const version of ['act3autochess@V3_1', 'act3autochess@V3_1_1']) {
+  test(`${version}: 与海为敌 with 伊比利亚骨刺刀 and 瓶装烈性反应 erodes and bombards 铳 and hidden 管`, (t) => {
+    const raw = getVersionData(version);
+    setGameData(raw);
+    t.after(() => setGameData(null));
+    // Cover the first leg of 铳's patrol (field row 5 in V3_1, row 2 in V3_1_1).
+    const gunRow = version === 'act3autochess@V3_1' ? 12 : 9;
+    for (const [wave, row] of [['act3autochess_h07_02', gunRow], ['act3autochess_h08_03', 10]]) {
+      const tpl = raw.waves[wave];
+      const { enemyKey, bloodPoint } = raw.bosses[tpl.bossId];
+      const h = makeBattle({
+        data: new DataSource(raw), seed: 23, kind: tpl.kind, round: tpl.kind === 'boss' ? 14 : 15, waveTemplate: tpl,
+        setup(b) { b.enemyOverrides = tpl.overrides; b.opts.templateId = wave; },
+        sharedBoss: { hp: bloodPoint.NORMAL, maxHp: bloodPoint.NORMAL, damage(pid, amount) { this.hp -= amount; } },
+        units: [{ uid: 1, chessId: 'chess_char_6_04_b', skillIndex: 2, row, col: 7,
+          items: ['chess_item_3_14_e_a', 'chess_item_5_10_e_a'] }],
+        hooks: ['damaged', 'elementBurst'], captureNoisy: true,
+      });
+      assert.ok(h.runUntil(() => h.enemy(enemyKey)?.isBoss, 3), wave);
+      const u = h.unit(1);
+      const leader = h.enemy(enemyKey);
+      const def = leader.s.def;
+      assert.equal(u.skill.id, 'skchr_clemnt_3');
+      u.skill.gainSp(999, 'init');
+      assert.ok(h.runUntil(() => leader.elem.erosion > 0, 10), wave);
+      assert.ok(hits(h, 'item:bone').some(c => c.target === leader));
+      assert.ok(hits(h, 'clemnt:rider').some(c => c.target === leader && c.type === 'element'));
+      assert.ok(h.runUntil(() => leader.findBuff('erosionDown'), 20), wave);
+      assert.ok(h.hooksOf('elementBurst').some(c => c.target === leader && c.element === 'erosion' && c.source === u));
+      assert.equal(leader.s.def, def - 120);
+      assert.ok(h.runUntil(() => hits(h, 'clemnt:bomb').some(c => c.target === leader && c.type === 'elemental'), 3));
+      done(h);
+    }
+  });
+}
 
 test('与海为敌 normal attacks hit three and spend no ammunition; remote erosion bursts fire three cross-shaped mixed hits', () => {
   const { h, u } = field({ skill: 2 }); start(u); h.b.rng = () => 0.99;

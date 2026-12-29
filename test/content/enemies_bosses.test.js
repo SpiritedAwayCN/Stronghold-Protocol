@@ -8,6 +8,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { makeBattle, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { getVersionData } from '../../server/data.js';
+import { DataSource } from '../../server/sim/simdata.js';
+import { VERSIONS } from '../../shared/versions.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
 import { grantHitShield } from '../../server/sim/content/enemies/helpers.js';
@@ -2652,16 +2655,31 @@ test(`${nm('enemy_10144_xdelk_2')}: 角力对决 — blocked ⇒ ${skb('enemy_10
 // ---------------------------------------------------------------------------------------------------------------
 // leaders: shared rules
 
-test('最终攻势: leaders take no 侵蚀 (erosion) damage; other enemies do', () => {
-  const h = bossArena();
-  h.step();
-  const e = put(h, 'enemy_9021_acduml', [3, 10], { tag: 'boss' });
-  const o = put(h, 'enemy_1007_slime', [3, 8]);
-  assert.equal(h.b.dealDamage(null, e, { type: 'element', element: 'erosion', amount: 5000 }), 0);
-  assert.equal(e.elem.erosion, 0);
-  assert.ok(h.b.dealDamage(null, e, { type: 'element', element: 'burn', amount: 100 }) > 0);
-  assert.ok(h.b.dealDamage(null, o, { type: 'element', element: 'erosion', amount: 100 }) > 0);
-});
+for (const { id, season } of VERSIONS) {
+  test(`${id}: only first-period leaders ignore 侵蚀 in 最终攻势 and 隐秘核心`, () => {
+    const data = new DataSource(getVersionData(id));
+    const immune = season === 'act1autochess';
+    for (const [kind, key] of [['boss', 'enemy_9017_achunt'], ['hidden', 'enemy_9021_acduml_2']]) {
+      const h = bossArena({ data, kind, round: kind === 'boss' ? 14 : 15 });
+      h.step();
+      const leader = put(h, key, [3, 10], { tag: 'boss' });
+      const escort = put(h, 'enemy_1007_slime', [3, 8]);
+      const def = leader.s.def;
+      assert.equal(leader.gaugeMax, 2000);
+      h.b.dealElementDamage({ target: escort, element: 'erosion', amount: 100 });
+      h.b.dealElementDamage({ target: leader, element: 'burn', amount: 100 });
+      assert.equal(escort.elem.erosion, 100);
+      assert.equal(leader.elem.burn, 100);
+      h.b.dealElementDamage({ target: leader, element: 'erosion', amount: 1000 });
+      assert.equal(leader.elem.erosion, immune ? 0 : 1000);
+      assert.equal(leader.s.def, def);
+      h.b.dealElementDamage({ target: leader, element: 'erosion', amount: 1000 });
+      assert.equal(!!leader.findBuff('erosionDown'), !immune);
+      assert.equal(leader.s.def, immune ? def : def - 120);
+      checkInvariants(h.b);
+    }
+  });
+}
 
 test('template overrides of talents/skills are honoured (卢西恩 evade 0.2 in act2autochess_h07_05)', () => {
   const h = arena({ kind: 'boss', sharedBoss: pool(1e6), setup(b) { b.enemyOverrides = W.act2autochess_h07_05.overrides; } });

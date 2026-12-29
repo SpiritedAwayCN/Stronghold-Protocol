@@ -885,6 +885,12 @@ the source's side):
 | `erosion` 侵蚀 | permanent DEF −100 (stacking `erosionDown`) then 800 phys, 10 s lock | permanent DEF −120 then 5000 元素伤害, 8 s lock |
 | `necrosis` (legacy spare gauge) | 12 s: 100 true/s, ATK −20 % | same |
 
+Only in 第一期 (`act1autochess`, both halves) does `content/bosses.js` cancel `elementHit` for
+`target.isBoss && dmg.element === 'erosion'`. The battle's version ID resolves the season even when the browser
+has only `config.version`. From 第二期 onward, including the default data without a version marker, leaders in
+最终攻势 and 隐秘核心 use the normal 2000-point gauge and the enemy burst effects above. All sources follow the same
+rule. Direct `elemental` HP damage never fills the gauge.
+
 The lock (`<el>Burst` buff, flag `burstLock`) is the official **爆发冷却**: while it runs NO element of the unit fills or
 can be recovered (`battle.reduceElement(unit, amount, el?)` removes nothing) and the bursting gauge shows full; when it
 ends EVERY gauge of the unit resets to 0. A burst that is still resolving counts as locked too (`unit.burstPending[el]`,
