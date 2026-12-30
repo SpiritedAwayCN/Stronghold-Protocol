@@ -1335,7 +1335,43 @@ function kitUcommd() {
 
 const same = (kit) => kit;
 
+// PRTS SMN7: contact pauses stacking; preserve the charge through the first swing's wind-up.
+function kitMmstck(ab) {
+  const ms = tv(ab, 'Rush.enemy_mmstck_t[trigger].move_speed', 0);
+  const iv = tv(ab, 'Rush.enemy_mmstck_t[trigger].interval', 0.5);
+  const max = tv(ab, 'Rush.enemy_mmstck_t[trigger].trig_cnt', 0);
+  const scale = tv(ab, 'FirstAttack.atk_scale', 0);
+  const resets = status => status === 'stun' || status === 'bind';
+  const reset = (b, e, a) => {
+    a.armed = false;
+    a.layers = a.elapsed = 0;
+    b.removeBuff(e, 'ab:mmstckRush');
+  };
+  return [{
+    layers: 0, elapsed: 0,
+    status(c, b, e, a) { if (resets(c.status)) reset(b, e, a); },
+    tick(b, e, a, dt) {
+      if (e.blockedBy || e.buffs.some(x => resets(x.status))) return;
+      a.armed = true;
+      if (a.layers >= max || !(iv > 0)) return;
+      a.elapsed += dt;
+      if (a.elapsed < iv - 1e-9) return;
+      a.elapsed -= iv;
+      a.layers++;
+      b.addBuff(e, { key: 'ab:mmstckRush', mods: { moveMul: 1 + ms * a.layers }, persist: true });
+    },
+    dealt(c, b, e, a) {
+      if (!a.armed || !e.blockedBy) return;
+      const amount = e.s.moveSpeed * scale;
+      reset(b, e, a);
+      if (c.target.alive && amount > 0) b.dealDamage({ source: e, target: c.target, amount, type: 'arts',
+        attackType: 'NORMAL', isAttack: true, noSp: true, tags: ['enemyAbility', 'mmstckRush'] });
+    },
+  }];
+}
+
 export const REGULATION_KITS = Object.freeze({
+  enemy_1413_mmstck: kitMmstck,
   enemy_1406_chghmr: kitChghmr,
   enemy_1375_ltnclr: kitLtnclr,
   enemy_1375_ltnclr_2: same(kitLtnclr),

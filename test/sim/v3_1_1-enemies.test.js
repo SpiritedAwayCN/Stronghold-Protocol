@@ -39,6 +39,66 @@ function fight(o = {}) {
   });
 }
 
+const KNIGHT = 'enemy_1413_mmstck';
+const knightRoute = { motion: 'WALK', start: [9, 10], end: [9, 2], checkpoints: [] };
+
+test('R3 knight bounty travels farther each second and caps at 25 layers', () => {
+  const card = V.choices.cards.bounty.find(c => c.effectId === 'enemyeffect_17_4');
+  const h = fight();
+  h.step();
+  const e = h.spawn(card.enemyKey, { route: knightRoute, tag: 'bounty' });
+  const start = e.x;
+  h.run(1);
+  const first = e.x;
+  h.run(1);
+  assert.ok(Math.abs(start - first - 0.15625) < 1e-6);
+  assert.ok(Math.abs(first - e.x - 0.28125) < 1e-6);
+  // Half speed keeps the knight on the short fixture lane past the last trigger.
+  const capped = h.spawn(KNIGHT, { route: knightRoute, mods: { speedMul: 0.5 } });
+  h.run(13);
+  assert.equal(capped.s.moveSpeed, 0.125 * (1 + 25 * 0.5));
+});
+
+test('stun and bind clear the knight charge and restart its half-second timer', () => {
+  for (const status of ['stun', 'bind']) {
+    const h = fight();
+    h.step();
+    const e = h.spawn(KNIGHT, { route: knightRoute });
+    h.run(1.8);
+    h.b.applyStatus(e, status, { duration: 1 });
+    h.run(1.3);
+    assert.equal(e.s.moveSpeed, 0.25);
+    h.run(0.3);
+    assert.equal(e.s.moveSpeed, 0.375);
+  }
+});
+
+test('knight stops stacking on contact and adds speed × 550 arts damage only on the first attack', () => {
+  const h = fight({ units: [{ chessId: 't_one', row: 9, col: 7 }], captureNoisy: true, hooks: ['damaged'] });
+  h.step();
+  const e = h.spawn(KNIGHT, { route: knightRoute });
+  assert.ok(h.runUntil(() => e.blockedBy, 12));
+  const speed = e.s.moveSpeed;
+  assert.ok(speed > 0.25);
+  const hits = () => h.hooksOf('damaged').filter(c => c.source === e);
+  assert.ok(h.runUntil(() => e.stats.attacks >= 1, 2));
+  assert.deepEqual(hits().map(c => c.amount).sort((a, b) => a - b), [400, speed * 550]);
+  assert.ok(hits().every(c => c.dmg.type === 'arts' && c.dmg.isAttack));
+  assert.equal(e.s.moveSpeed, 0.25);
+  assert.ok(h.runUntil(() => e.stats.attacks >= 2, 6));
+  assert.deepEqual(hits().slice(2).map(c => c.amount), [400]);
+});
+
+test('stunning a blocked knight during wind-up cancels the charged hit', () => {
+  const h = fight({ units: [{ chessId: 't_one', row: 9, col: 7 }], captureNoisy: true, hooks: ['damaged'] });
+  h.step();
+  const e = h.spawn(KNIGHT, { route: knightRoute });
+  assert.ok(h.runUntil(() => e.blockedBy, 12));
+  h.b.applyStatus(e, 'stun', { duration: 1 });
+  assert.ok(h.runUntil(() => e.stats.attacks >= 1, 4));
+  assert.deepEqual(h.hooksOf('damaged').filter(c => c.source === e).map(c => c.amount), [400]);
+});
+
 function bond(count, layers = 0) {
   return { count, active: true, tier: count >= 6 ? 2 : 1, layers };
 }
