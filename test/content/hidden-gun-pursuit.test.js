@@ -1,8 +1,6 @@
 // 隐秘核心铳's 【末日布道】 (PR #347 by @CXUtk): every 碎铳之簧 chases the casting gun for the gain's whole 5 s — PRTS 末日布道
 // "令全场的“碎铳之簧”获得5秒增益：移动速度+800%，无敌，增益期间切换为追逐模式", “碎铳之簧” 追逐模式 "持续追踪令其进入该形态的场上的
-// 假想敌：铳移动" (no arrival clause). Until 0.2.1 reaching the gun (or 1 tile from it) ended the chase. Each gun casts on its
-// own data timer (initCooldown 20, cooldown 45 — no stagger between the two guns of a pair field, no lock while a chase
-// runs: the data has neither, and the handbook's 「向自身」 means the later call takes the springs).
+// 假想敌：铳移动" (no arrival clause). Pair fields stagger the left gun by half a cooldown.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -52,7 +50,7 @@ function recordCalls(h) {
   return calls;
 }
 
-test('隐秘核心铳 pair: each gun calls on its own data timer (20 s after it spawns, then every 45 s); the later call takes the springs', () => {
+test('隐秘核心铳 pair: right calls first, then both alternate every half cooldown', () => {
   const h = arena();
   const spawned = new Map();
   h.b.on('enemySpawn', (c) => { if (c.enemy.defId === GUN) spawned.set(c.enemy, h.b.time); });
@@ -60,14 +58,15 @@ test('隐秘核心铳 pair: each gun calls on its own data timer (20 s after it 
   h.run(150);
   assert.equal(spawned.size, 2, 'the pair field has two guns (the mirrored one)');
   const skill = W.act1autochess_h08_02.overrides[GUN].skills.find((s) => s.prefabKey === '2');
-  for (const [gun, t0] of spawned) {
-    const own = calls.filter((c) => c.gun === gun).map((c) => c.time);
-    assert.equal(own.length, 3, 'three calls each in 150 s');
-    assert.ok(Math.abs(own[0] - t0 - skill.initCooldown) < h.TICK * 2, `first call ${skill.initCooldown} s after its spawn`);
-    for (let i = 1; i < own.length; i++) assert.ok(Math.abs(own[i] - own[i - 1] - skill.cooldown) < h.TICK * 2, `then every ${skill.cooldown} s`);
+  const [left, right] = spawned.keys();
+  assert.ok(right.mem.mirror);
+  assert.equal(calls.length, 6);
+  for (const [i, call] of calls.entries()) {
+    const gun = i % 2 ? left : right;
+    assert.ok(call.gun === gun, 'alternating call ' + i);
+    const expected = skill.initCooldown + i * skill.cooldown / 2;
+    assert.ok(Math.abs(call.time - spawned.get(gun) - expected) < h.TICK * 2, 'call after ' + expected + ' s');
   }
-  // the two mirrored guns call within a tick or two of each other (no half-cooldown stagger), the later one wins
-  for (let i = 1; i < calls.length; i += 2) assert.ok(calls[i].time - calls[i - 1].time < h.TICK * 3, 'the two calls come together');
   assert.equal(h.b.errorCount, 0);
   checkInvariants(h.b);
 });

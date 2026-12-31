@@ -374,7 +374,14 @@ function mirror(b, e, tpl) {
       if (b.aliveEnemies().filter((o) => o.defId === key && o.isBoss).length >= 2) return; // the match already did it
       const route = tpl.extraRoutes && tpl.extraRoutes[s.routeIndex];
       const u = b.spawnEnemy(key, { route: route || undefined, tag: 'boss', mods: e.mods });
-      if (u) u.mem.mirror = true;
+      if (!u) return;
+      u.mem.mirror = true;
+      if (key === 'enemy_9017_achunt_2') {
+        // [ASSUMED] Only an actual right-side mirror delays the left gun's first 末日布道.
+        const ab = e.mem.ab;
+        const call = ab.list.find((a) => a.sk && a.sk === ab.sk['2']);
+        if (call) call.left += call.cd / 2;
+      }
     });
   }
 }
@@ -743,9 +750,7 @@ function kitGun(ab, e, b) {
       cd: s2.cd, icd: s2.icd, sk: s2, cond: (b2) => b2.enemies.some((o) => o.alive && isSpring(o)),
       fire(b2, e2) { // 【末日布道】 springs chase 铳 for the whole 5 s gain, invulnerable, trampling operators (kitSpring)
         // PRTS “碎铳之簧” 追逐模式 "不进行普通攻击": `disarm` for the dash (until 0.1.3 it kept shooting while it ran).
-        // Each gun casts on its own data timer, and a cast takes every spring — on a pair field the later of the two
-        // calls retargets them all to its gun (handbook 「持续召唤场上所有“碎铳之簧”向自身移动」; no stagger, no lock while
-        // a chase runs: PR #347's pair coordination is not taken, the data has neither)
+        // Each cast retargets every spring, even during another chase. mirror() staggers the pair's first calls.
         for (const sp of b2.enemies) {
           if (!sp.alive || !isSpring(sp) || !sp.mem.ab) continue;
           // achunt_s_1 / [speed] / achunt_dog_move have no MOVE_SPEED formulaItem. move_speed 8 stays 1+value

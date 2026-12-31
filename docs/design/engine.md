@@ -576,3 +576,8 @@ cannon without operator kill credit, or fires a final shot and waits for that fi
 Only final-projectile cancellation kills the passenger. [ASSUMED] An ordinary cancelled shot leaves the passenger
 inside Eat for the next shot. Excluding sleeping enemies from boarding and clearing displacement unbalance on
 release are also [ASSUMED]. See the [source notes](../research/cannon-projectile-20261120.md).
+
+### Hidden Core pair timing
+
+[ASSUMED] To prevent simultaneous 末日布道 calls from overriding each other, spawning the right mirror delays only
+the left gun's initial call by half a cooldown. Solo and recurring cooldowns follow the data.
