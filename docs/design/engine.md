@@ -268,6 +268,8 @@ does not pause the released drone.
 
 ## 7. Content modules (server/sim/content + match/effectsMeta handlers)
 
+**Regulation — 赏金猎人“骑士” (SMN7).** While unblocked and neither stunned nor bound, the knight gains +50% base movement speed every 0.5 s, up to 25 times. Blocking pauses the buildup. The first hit on the blocker adds a separate normal Arts hit for current speed × 550 and consumes the charge. Stun and bind reset the charge and timer. Source: [PRTS](https://prts.wiki/w/赏金猎人“骑士”) and the Regulation enemy talent data.
+
 Each domain file `server/sim/content/{tokens,bonds,garrisons,items,bands,enemies,bosses,devices,choices}.js` exports `install(battle)` (battle side; called once per Battle by `content/index.js → installContent`) and `registerMeta(registry)` (prep side; called once at server boot by `match/effectsMeta.js`, API documented in `docs/META.md`). Kits live one per file in `content/kits/ops/` (`export default { [baseChessId]: (bb, chess, def) => Kit }`), listed in `content/kits/index.js` (guide: `content/kits/README.md`). Content must be **data-driven from blackboards** (numbers never hard-coded when a blackboard key exists). Every effect gets at least one unit test in `test/content/*.test.js` using the `test/helpers/battleHarness.js` harness (provided by sim-core).
 
 - kits: all 112 visible chess + hidden ones used by effects (盟约·辅助干员), default skill + talents + trait specifics; tokens. The 75 non-collaboration 6★ DIY operators include 克莱门莎 (§28.1) and, from CN 2.7.91, 冻河, 国度 and 塔露拉 (§37.91); their launch-day provisional mechanics are local to their kits. 黍 GUA-Y and 乌尔比安 CRU-Y (§28.2), and 号角 ISW-A, 凛御银灰 CSR-X, 缪尔赛思 TAC-D and 溯光星源 DEC-X (§37.91) follow the generated module blackboards and existing module-level rules.
