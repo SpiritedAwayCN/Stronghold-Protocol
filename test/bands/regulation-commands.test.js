@@ -336,13 +336,21 @@ test('higher-tier transform caps at six; sale snapshots active bonds before remo
   assert.equal(ps.find(q.uid), null); assert.equal(ps.layers.yanShip, n + 3);
 });
 
-test('health sacrifice pays capped gold immediately and heals the lowest teammate at prep end', t => {
-  const { h, ps, use } = setup(t, 'band_protect', 7);
-  const other = h.ps('p_1'); ps.lp = 22; other.lp = 5;
-  const before = ps.funds; assert.ok(use().ok); assert.equal(ps.lp, 5); assert.equal(other.lp, 5);
-  const cap = commandSkill(ps).buffs[0].bb.max_count; assert.equal(ps.funds - before, Math.min(17, cap));
-  ps.m.dispatch(ps, 'onPrepEnd', {}); assert.equal(other.lp, Math.min(ps.gd.startLp(other.bandId), 22));
-});
+for (const { name, band, lp } of [
+  { name: 'at initial HP', band: 'band_gain', lp: 20 },
+  { name: 'below initial HP', band: 'band_gain', lp: 5 },
+  { name: 'with higher initial HP', band: 'band_sarkazb', lp: 20 },
+]) {
+  test(`health sacrifice ${name}: capped gold now, full healing once at prep end`, t => {
+    const { h, ps, use } = setup(t, 'band_protect', 7);
+    const other = h.ps('p_1'); other.bandId = band; ps.lp = 27; other.lp = lp;
+    const before = ps.funds; assert.ok(use().ok); assert.equal(ps.lp, lp); assert.equal(other.lp, lp);
+    const cap = commandSkill(ps).buffs[0].bb.max_count; assert.equal(ps.funds - before, Math.min(27 - lp, cap));
+    h.m.endPrep();
+    assert.equal(ps.lp, lp); assert.equal(other.lp, 27);
+    ps.m.dispatch(ps, 'onPrepEnd', {}); assert.equal(other.lp, 27);
+  });
+}
 
 test('shop command tiers and bond preference, one-stock board refresh, and free taking obey pools', t => {
   const { ps, use } = setup(t, 'band_yan'); ps.shop.level = 4;

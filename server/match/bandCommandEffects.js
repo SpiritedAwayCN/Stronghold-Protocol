@@ -163,7 +163,7 @@ export const commandPassive = {
       if (m.event) for (let i = 0; i < m.count; i++) ctx.triggerGarrisons(m.uid, m.event);
       if (m.healPlayerId) {
         const other = ps.m.players.get(m.healPlayerId);
-        if (other?.alive) { other.lp = Math.min(ps.gd.startLp(other.bandId), other.lp + m.heal); other.dirty(); ps.m.markPublic(); }
+        if (other?.alive) { other.lp += m.heal; other.dirty(); ps.m.markPublic(); }
       }
       m.prepApplied = true;
     }
