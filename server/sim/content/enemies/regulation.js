@@ -8,7 +8,7 @@
 import { hypot, sin, cos } from '../../detmath.js';
 import { ALLY_COLLIDER_RADIUS, PROJECTILE_SPEEDS, MOVE_SCALE } from '../../constants.js';
 import { canTargetAlly, areaSelectable } from '../../targeting.js';
-import { isHpLoss } from '../../attack.js';
+import { isHpLoss, periodicDamage } from '../../attack.js';
 import {
   hurt, elem, areaAllies, areaAlliesInTiles, fieldAllies, targetsNear, auraAllies, remainingRoute, stayRoute, spawnChildren, nthOf, canCast, BOOM_RADIUS, auraBuff, watchDeaths,
   unbalancedNow, castSlot, stepToward, setForm,
@@ -1370,7 +1370,29 @@ function kitMmstck(ab) {
   }];
 }
 
+// PRTS 开天汽水瓶: blocking clears the counter but defers the speed update; self-damage ticks every 0.1 s.
+function kitNscola(ab) {
+  const ms = tv(ab, 'Passive.enemy_nscola[speed].move_speed', 0);
+  const max = tv(ab, 'Passive.enemy_nscola[speed].max_time', 0);
+  const iv = tv(ab, 'Passive.enemy_nscola[speed].interval', 0.5);
+  const damage = tv(ab, 'Passive.fixed_value_damage', 0);
+  return [{
+    iv, layers: 0,
+    tick(b, e, a) {
+      const stopped = e.blockedBy || e.buffs.some(x => x.status === 'stun' || x.status === 'bind');
+      a.layers = stopped ? 0 : Math.min(max, a.layers + 1);
+      if (!e.blockedBy) b.addBuff(e, { key: 'ab:nscolaSpeed', mods: { moveMul: 1 + ms * a.layers }, persist: true });
+    },
+  }, {
+    iv: 0.1,
+    tick(b, e, a) {
+      b.dealDamage({ ...periodicDamage(damage * a.iv), source: null, target: e });
+    },
+  }];
+}
+
 export const REGULATION_KITS = Object.freeze({
+  enemy_10146_nscola: kitNscola,
   enemy_1413_mmstck: kitMmstck,
   enemy_1406_chghmr: kitChghmr,
   enemy_1375_ltnclr: kitLtnclr,

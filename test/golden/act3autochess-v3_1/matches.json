@@ -324,7 +324,7 @@
         {
           "round": 3,
           "ai_0": [1,29,6,0,1,1,7,"024f1c36",0,"docShip 0/4, siracusaShip 0/2, soloShip 1/0",8,8,0,15],
-          "ai_1": [1,28,6,0,2,1,7,"81349dfa",2,"docShip 0/2, indomShip 0/1, siracusaShip 0/2, soloShip 1/0, steadShip 1/2",8,8,0,15],
+          "ai_1": [1,28,6,0,2,1,7,"d5968483",2,"docShip 0/2, indomShip 0/1, siracusaShip 0/2, soloShip 1/0, steadShip 1/2",8,8,0,15],
           "ai_2": [1,40,6,0,1,1,6,"cf5b601b",0,"indomShip 0/4, soloShip 1/0, steadShip 0/4",8,8,0,15]
         },
         {
@@ -413,7 +413,7 @@
           "title": {"id":"comment_6","name":"力挽狂澜","picId":"comment_icon_2_2","text":"消耗资金最多"},
           "trophies": 2,
           "reward": 0,
-          "stats": {"activatedLayers":0,"bossDamage":0,"dmgDealt":2638613,"gold":104,"itemsEquipped":1,"kills":171,"leaks":48,"lpLost":37,"merges":2,"perfectRounds":6,"refreshes":22},
+          "stats": {"activatedLayers":0,"bossDamage":0,"dmgDealt":2635361,"gold":104,"itemsEquipped":1,"kills":171,"leaks":48,"lpLost":37,"merges":2,"perfectRounds":6,"refreshes":22},
           "lineup": [],
           "bonds": ["deputShip 0/22","docShip 0/4","indomShip 0/5","preciShip 0/75","siracusaShip 0/45","steadShip 0/27"]
         },
