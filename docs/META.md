@@ -144,6 +144,10 @@ record: cost returns to the row's `skill.cost`, uses and total uses return to 0,
 `DEFAULT` has no numeric stock. A cooldown N used in R is ready at R+N. These timing choices are `[ASSUMED]` where the
 official tables specify no clock.
 
+信仰搅拌机's 献身护卫 immediately lowers the user's LP to the lowest other living player's LP and grants funds
+equal to the loss, capped at 10. At prep end, that player receives the full recorded LP loss once, even above
+their strategy's initial LP. Initial LP is not a healing cap; the teammates only have equal LP until prep ends.
+
 The private snapshot's `command` contains `effectId`, `bandId`, type, cost, cooldown, uses left, refusal reason, rich
 text, unlock parameters and exact valid targets. `g.command {effectId,target}` accepts `{}`, `{uid}`, `{slot}` or
 `{row,col}` according to the skill. The server checks phase, ownership, funds, stock, special recruit and target before

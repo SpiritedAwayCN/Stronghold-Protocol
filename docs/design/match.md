@@ -4,6 +4,11 @@ Part of [DESIGN.md](../DESIGN.md) (the index; section numbers are global).
 
 ## 6. Match & meta (server/match)
 
+信仰搅拌机's 献身护卫 lowers the user's LP to the lowest other living player's LP immediately and pays the
+LP difference in funds (at most 10). At prep end, the target receives the full recorded difference once,
+without a cap at their strategy's initial LP. Source: the official skill text and the maintainer's playtest
+confirmation (2026-12-31); see META §1.1a.
+
 Regulation Nymph tile commands (`MAP_TILE` / `PASSABLE`) exclude red and blue gates (`tile_start`, `tile_end`),
 even though these tiles are passable. Ordinary passable ground remains eligible; high ground, fences and this
 round's already-marked cells retain their existing restrictions. See META §1.1a and the PR #940 follow-up recording.
