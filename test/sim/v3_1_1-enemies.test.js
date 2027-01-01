@@ -42,6 +42,80 @@ function fight(o = {}) {
 const KNIGHT = 'enemy_1413_mmstck';
 const knightRoute = { motion: 'WALK', start: [9, 10], end: [9, 2], checkpoints: [] };
 
+const SODA = 'enemy_10146_nscola';
+
+for (const data of [V31, V]) {
+  test(`${data.config.version.id}: soda bounty accelerates on its route and caps at 25 additive layers`, () => {
+    const h = fight({ defs: { enemies: data.enemies } });
+    h.step();
+    const card = data.choices.cards.bounty.find(c => c.effectId === 'enemyeffect_10_6');
+    const e = h.spawn(card.enemyKey, { route: { ...knightRoute, motion: 'FLY' }, tag: 'bounty' });
+    const start = e.x;
+    h.run(0.4);
+    assert.equal(e.s.moveSpeed, 0.3, 'no acceleration before the first check');
+    h.run(0.1);
+    assert.ok(Math.abs(e.s.moveSpeed - 0.39) < 1e-9);
+    const first = e.x;
+    h.run(0.5);
+    assert.ok(first - e.x > start - first, 'the second half-second travels farther');
+    const capped = h.spawn(SODA, { route: { ...waitAt(9, 9), motion: 'FLY' } });
+    h.run(13);
+    assert.ok(Math.abs(capped.s.moveSpeed - 0.3 * (1 + 25 * 0.3)) < 1e-9);
+    h.b.addBuff(capped, { key: 'test:slow', mods: { moveMul: 0.5 } });
+    assert.ok(Math.abs(capped.s.moveSpeed - 1.275) < 1e-9);
+  });
+}
+
+test('soda resets only on the half-second stun/bind check; freeze and sleep keep building', () => {
+  for (const status of ['stun', 'bind', 'freeze', 'sleep']) {
+    const h = fight();
+    h.step();
+    const e = h.spawn(SODA, { route: { ...waitAt(9, 9), motion: 'FLY' } });
+    h.run(1.1);
+    h.b.applyStatus(e, status, { duration: 1 });
+    assert.equal(e.buffs.find(x => x.key === 'ab:nscolaSpeed').mods.moveMul, 1.6, 'not reset immediately');
+    h.run(0.4);
+    const reset = status === 'stun' || status === 'bind';
+    assert.equal(e.buffs.find(x => x.key === 'ab:nscolaSpeed').mods.moveMul, reset ? 1 : 1.9, status);
+    assert.ok(Math.abs(e.s.moveSpeed - (status === 'bind' ? 0 : reset ? 0.3 : 0.57)) < 1e-9, status);
+    h.run(1);
+    assert.ok(Math.abs(e.s.moveSpeed - (reset ? 0.39 : 0.75)) < 1e-9, `${status}: next check`);
+  }
+});
+
+test('soda block check clears layers but holds the old speed until unblocked', () => {
+  const h = fight({ units: [{ chessId: 't_one', row: 9, col: 9 }] });
+  h.step();
+  const e = h.spawn(SODA, { route: { ...waitAt(9, 9), motion: 'FLY' } });
+  h.run(1);
+  const speed = e.s.moveSpeed;
+  const blocker = h.unit('t_one');
+  h.b.addBuff(blocker, { key: 'test:airBlock', flags: { blockFly: true } });
+  h.run(0.5);
+  assert.equal(e.blockedBy, blocker);
+  assert.equal(e.s.moveSpeed, speed);
+  h.b.applyStatus(blocker, 'stun', { duration: 1 });
+  h.run(0.5);
+  assert.ok(!e.blockedBy);
+  assert.ok(Math.abs(e.s.moveSpeed - 0.39) < 1e-9, 'starts with one new layer, not the old layers');
+});
+
+test('soda takes 12 sourceless true damage every 0.1 s even silenced or stunned, and can die from it', () => {
+  const h = fight({ captureNoisy: true, hooks: ['damaged'] });
+  h.step();
+  const e = h.spawn(SODA, { route: { ...waitAt(9, 9), motion: 'FLY' } });
+  h.b.applyStatus(e, 'silence', { duration: 5 });
+  h.b.applyStatus(e, 'stun', { duration: 5 });
+  h.run(1);
+  const hits = h.hooksOf('damaged').filter(c => c.target === e);
+  assert.equal(hits.length, 10);
+  assert.ok(hits.every(c => c.source === null && c.dmg.type === 'true' && c.amount === 12 && !c.dmg.tags.includes('hpLoss')));
+  assert.equal(e.hp, 4880);
+  e.hp = 12;
+  h.run(0.1);
+  assert.equal(e.alive, false);
+});
+
 test('R3 knight bounty travels farther each second and caps at 25 layers', () => {
   const card = V.choices.cards.bounty.find(c => c.effectId === 'enemyeffect_17_4');
   const h = fight();
