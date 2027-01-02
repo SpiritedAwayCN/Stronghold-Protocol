@@ -581,3 +581,7 @@ release are also [ASSUMED]. See the [source notes](../research/cannon-projectile
 
 [ASSUMED] To prevent simultaneous 末日布道 calls from overriding each other, spawning the right mirror delays only
 the left gun's initial call by half a cooldown. Solo and recurring cooldowns follow the data.
+
+Both 假想敌：铳 variants follow the season's handbook: act1/act2 have standalone 无法被阻挡; act3 restricts it to
+【最终之罚】. A charge releases any block and only prevents reblocking until the charge ends. This does not change
+“碎铳之簧” or make 【末日布道】 a charge.

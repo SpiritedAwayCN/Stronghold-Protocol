@@ -7,12 +7,35 @@ import fs from 'node:fs';
 import { makeBattle, chessRec, checkInvariants } from '../helpers/battleHarness.js';
 import * as enemies from '../../server/sim/content/enemies.js';
 import * as bosses from '../../server/sim/content/bosses.js';
+import { getVersionData } from '../../server/data.js';
+import { DataSource } from '../../server/sim/simdata.js';
 
 const W = JSON.parse(fs.readFileSync(new URL('../../data/waves.json', import.meta.url), 'utf8'));
 const E = JSON.parse(fs.readFileSync(new URL('../../data/enemies.json', import.meta.url), 'utf8'));
 const GUN = 'enemy_9017_achunt_2';
 const SPRING = 'enemy_9020_actrpc';
 const wall = chessRec({ id: 'pursuit_wall', profession: 'TANK', stats: { maxHp: 1e9, atk: 0, def: 1000, blockCnt: 3 }, rangeGrid: [[0, 0]], skill: null });
+
+for (const version of ['act3autochess@V3_1', 'act3autochess@V3_1_1']) {
+  for (const key of ['enemy_9017_achunt', GUN]) {
+    test(`${version} ${key}: blocked before and after 最终之罚, released during the charge`, () => {
+      const data = getVersionData(version);
+      const h = makeBattle({
+        data: new DataSource({ ...data, chess: { pursuit_wall: wall } }),
+        content: 'generic', extraContent: [enemies, bosses], autoFinish: false,
+        units: [{ chessId: 'pursuit_wall', row: 9, col: 9 }],
+      });
+      const blocker = h.unit('pursuit_wall');
+      const gun = h.spawn(key, { pos: [9, 9], route: { motion: 'WALK', start: [9, 9], end: [9, 2] } });
+      h.step();
+      assert.ok(gun.blockedBy === blocker, 'normal contact blocks the gun');
+      assert.ok(h.runUntil(() => gun.findBuff('boss:charge'), 12));
+      assert.ok(gun.s.flags.unblockable && !gun.blockedBy, 'charging releases the blocker');
+      assert.ok(h.runUntil(() => !gun.findBuff('boss:charge') && gun.blockedBy === blocker, 2));
+      assert.equal(h.b.errorCount, 0);
+    });
+  }
+}
 
 /** The real h08_02(_s) template (leader + parts only, or no spawns with `manual`), one non-attacking wall per side. */
 function arena({ solo = false, manual = false, cooldown = null } = {}) {

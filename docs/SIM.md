@@ -259,6 +259,8 @@ puts every 碎铳之簧 into 追逐模式 for its whole 5 s gain (`dog_duration`
 keeps following the casting gun after reaching it (PR #347; until 0.2.1 arrival or 1 tile ended the chase), and each
 gun casts every 45 s. [ASSUMED] When the right mirror spawns, the left gun's first call is delayed by half a cooldown:
 right at 20 s, left at 42.5 s after their respective spawns. Solo stays at 20 s. A new call still retargets every spring.
+In act3 both gun variants can be blocked except during 最终之罚. Starting the charge releases the current blocker;
+normal contact checks resume when the charge ends. In act1 and act2 the guns remain permanently unblockable.
 
 WALK legs pathfind on the stage grid inside the rect with the official flow field (grid.js: 4-direction SPFA from the
 destination, crates cost 1000, then Bresenham line-of-sight smoothing — research 08 §3.4). The official route stays

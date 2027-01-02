@@ -28,7 +28,7 @@
 //                            replaces it at home. Every damage it takes costs 胄 as much (PART_TRANSFER, 无来源, 等量) —
 //                            grounded per both texts, during the dive per the PRTS talent [ASSUMED]. The shell, 剑 and
 //                            锤 are 失衡免疫 + 静态刚体 (PRTS 天赋): no push or pull moves them.
-//   boss_2/9 假想敌：铳      unblockable; highest-DEF target in range; erosion; ASPD ramp (+80 × 5) on the same target
+//   boss_2/9 假想敌：铳      unblockable (act3: only during 最终之罚); highest-DEF target in range; erosion; ASPD ramp (+80 × 5) on the same target
 //                            (floor 20); 最终之罚 charge at the highest-DEF ground unit (disabled by the h07_02 override).
 //                            boss_9: damage ×0.2 while springs live, 盲信之誓 links (100 phys/s on the lines), 末日布道 dash.
 //   碎铳之簧 a/b/c           arts barrier (a held barrier in the ordered injury chain: absorbs arts after RES; NORMAL phys
@@ -684,7 +684,12 @@ function kitGun(ab, e, b) {
   const groundTargets = (b2) => allTargets(b2, e).filter((u) => u.ground);
   const list = [
     {
-      spawn(b2, e2) { b2.addBuff(e2, { key: 'boss:unblockable', persist: true, flags: { unblockable: true } }); setAspd(b2); },
+      spawn(b2, e2) {
+        if (versionById(versionOfData(b2.data.raw))?.season !== 'act3autochess') {
+          b2.addBuff(e2, { key: 'boss:unblockable', persist: true, flags: { unblockable: true } });
+        }
+        setAspd(b2);
+      },
       before(c, b2, e2) { const l = targetsNear(b2, e2, range()); if (l.length) c.targets = [l.sort((p, q) => q.s.def - p.s.def || aggroCmp(p, q))[0]]; }, // 优先攻击防御力最高的单位
       attack(c, b2) {
         const t = c.targets[0];
@@ -716,7 +721,8 @@ function kitGun(ab, e, b) {
         if (!t) return;
         const dur = T(ab, '3.duration') ?? 0;
         P.charge = { target: { x: t.x, y: t.y }, until: b2.time + dur, hit: new Set() };
-        b2.addBuff(e2, { key: 'boss:charge', duration: dur, visible: true, flags: { noMove: true, disarm: true } });
+        b2.addBuff(e2, { key: 'boss:charge', duration: dur, visible: true, flags: { noMove: true, disarm: true, unblockable: true } });
+        if (e2.blockedBy) b2._unblock(e2);
         b2.fx('charge', { x: e2.x, y: e2.y, id: e2.id, tx: t.x, ty: t.y, kind: 'finalPenance' });
       },
     },
